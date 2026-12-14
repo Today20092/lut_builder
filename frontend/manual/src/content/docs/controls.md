@@ -160,6 +160,6 @@ Each checkbox enables one warning; its color picker changes only the indicator c
 
 ## Remaining panels
 
-The header's **01 Configure**, **02 Edit bands**, and **03 Download** jump to those sections. **Help / Manual** opens this manual in a new tab. **Keyboard shortcuts (?)** opens the shortcut dialog.
+**Help / Manual**, in **Setups and help**, opens this manual in a new tab. On desktop, **Keyboard shortcuts (?)** opens the shortcut dialog.
 
 For **Saved LUT setups**, **Download LUT**, JSON import/export, and progress messages, see [Save, export, and apply](../save-and-apply/). For camera media, source interpretation, video frame controls, pixel inspection, and checked-cube downloads, see [Verify camera media](../verification/). For error and warning recovery, see [Troubleshooting](../troubleshooting/).

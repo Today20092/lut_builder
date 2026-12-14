@@ -1,6 +1,6 @@
 import { ExternalLink } from "./HelpLink"
 import { Children, isValidElement, useState, type ReactNode } from "react"
-import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs"
+import { Tabs, TabsList, TabsTab } from "@ui-sdk/react/tabs"
 import {
   ArrowRight,
   BookOpen,
@@ -152,7 +152,13 @@ export function WorkspaceShell({
             <Menu aria-hidden="true" />
           </Button>
           {next && (
-            <Button type="button" className="workspace-next" onClick={() => open(next.value)} disabled={busy}>
+            <Button
+              type="button"
+              className="workspace-next"
+              aria-label={`Next: ${next.label}`}
+              onClick={() => open(next.value)}
+              disabled={busy}
+            >
               <span>
                 Next<span className="workspace-next-name">: {next.label}</span>
               </span>
@@ -171,7 +177,14 @@ export function WorkspaceShell({
         <nav className="workspace-navigation" aria-label="Workbench sections">
           <TabsList className="workspace-tabs" aria-label="Editing sections">
             {destinations.map(({ value, label, icon: Icon }) => (
-              <TabsTab key={value} value={value} disabled={busy} className="workspace-tab">
+              <TabsTab
+                key={value}
+                id={`workspace-tab-${value}`}
+                aria-controls={`workspace-panel-${value}`}
+                value={value}
+                disabled={busy}
+                className="workspace-tab"
+              >
                 <Icon aria-hidden="true" />
                 <span>{label}</span>
               </TabsTab>
@@ -224,10 +237,17 @@ export function WorkspaceShell({
             )}
           </div>
           <div id="workspace-panel-content" className="workspace-panel-content">
-            {!mobile && feedback}
+            {!showingSetups && <div className="workspace-feedback-area">{feedback}</div>}
             {destinations.map(({ value }) => (
-              // UI SDK beta.25 can leave a panel inert after a fast switch, so React sets it from the open tab.
-              <TabsPanel key={value} value={value} keepMounted tabIndex={0} inert={value !== destination}>
+              // Not UI SDK's TabsPanel: beta.25 can leave it inert after a switch, and the whole screen ignores clicks.
+              <div
+                key={value}
+                role="tabpanel"
+                id={`workspace-panel-${value}`}
+                aria-labelledby={`workspace-tab-${value}`}
+                tabIndex={0}
+                hidden={value !== destination}
+              >
                 <fieldset disabled={busy} inert={busy} className="@container workspace-fields">
                   {value === "media" && (
                     <div className="workspace-illustration">{illustration(section === "media")}</div>
@@ -241,10 +261,9 @@ export function WorkspaceShell({
                     content(value)
                   )}
                 </fieldset>
-                {value === "export" && extras}
-              </TabsPanel>
+              </div>
             ))}
-            {mobile && <div className="workspace-feedback-area">{feedback}</div>}
+            {extras}
           </div>
         </aside>
       </Tabs>
@@ -265,6 +284,8 @@ export function WorkspaceShell({
         ))}
       </nav>
       <WorkspaceSheet open={showingSetups} title="Setups and help" onClose={() => setShowingSetups(false)}>
+        {/* The page behind is out of reach while the sheet is open, so storage problems move here. */}
+        {showingSetups && <div className="workspace-feedback-area">{feedback}</div>}
         <fieldset disabled={busy} inert={busy} className="workspace-fields">
           <section className="workspace-settings-section" aria-label="Saved setups">
             <h3 className="text-base font-semibold">Saved setups</h3>

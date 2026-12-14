@@ -364,34 +364,34 @@ export function PaletteEditor({
               zones use the end colors.
             </p>
           )}
-          <ul className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-7" aria-label="Exposure palette legend">
-            {[
-              "Deep shadows",
-              "Shadows",
-              "Below reference",
-              "Reference",
-              "Above reference",
-              "Highlights",
-              "Very high",
-            ].map((label, index) => (
-              <li
-                key={label}
-                className="grid grid-cols-[2rem_4.5rem_1fr] items-center gap-2 sm:grid-cols-1 sm:content-start sm:items-start sm:gap-1"
-              >
-                <span
-                  aria-hidden="true"
-                  className="h-4 rounded border"
-                  style={{ backgroundColor: ramp[Math.round((index / 6) * 64)] }}
-                />
-                <span className="font-medium text-foreground">
-                  {setup.band_mode === "stops" && index > 3 ? "+" : ""}
-                  {Number(exposurePaletteScale(setup)[index].toFixed(1))}{" "}
-                  {setup.band_mode === "stops" ? "stops" : "IRE"}
-                </span>
-                <span>{label}</span>
-              </li>
-            ))}
-          </ul>
+          {/* These are the draft's colors, so they show only while the draft is what the user is working on. */}
+          {(audition || !pending || method === "gradient") && (
+            <ul className="mt-2 grid grid-cols-1 gap-3" aria-label="Exposure palette legend">
+              {[
+                "Deep shadows",
+                "Shadows",
+                "Below reference",
+                "Reference",
+                "Above reference",
+                "Highlights",
+                "Very high",
+              ].map((label, index) => (
+                <li key={label} className="grid grid-cols-[2rem_4.5rem_1fr] items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="h-4 rounded border"
+                    style={{ backgroundColor: ramp[Math.round((index / 6) * 64)] }}
+                  />
+                  <span className="font-medium text-foreground">
+                    {setup.band_mode === "stops" && index > 3 ? "+" : ""}
+                    {Number(exposurePaletteScale(setup)[index].toFixed(1))}{" "}
+                    {setup.band_mode === "stops" ? "stops" : "IRE"}
+                  </span>
+                  <span>{label}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       ) : (
         <p className="text-xs text-muted-foreground">
@@ -532,7 +532,7 @@ export function PaletteEditor({
       )}
       <p role="status" className="text-sm">
         {audition
-          ? "Draft · review your bands above."
+          ? "Draft · review it beside the exposure scale."
           : !pending
             ? "Palette applied to bands."
             : "Current band colors are kept."}

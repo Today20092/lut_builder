@@ -171,7 +171,8 @@ and Export, at every width. Below 960px they form a fixed bottom navigation with
 safe-area padding. Edit contains a Bands / Palette switch. The header's primary button
 is Next, which names and opens the following destination; Export has none, so Download
 LUT is the one primary action there. Setups and help opens a sheet from the header.
-Content reserves `calc(5.5rem + env(safe-area-inset-bottom))` below its flow.
+The site footer ends the page and reserves `calc(6rem + env(safe-area-inset-bottom))` for it.
+On desktop, Preview gives the photos the wider side (1.4fr against the exposure graph's 1fr).
 
 The phone stage scrolls with the page. Bands keeps its editable graph and selected
 band controls together; Palette retains a compact exposure preview without the

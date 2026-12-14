@@ -386,7 +386,6 @@ export function App() {
                   <CardTitle>
                     <h3>Camera and display</h3>
                   </CardTitle>
-                  <CardDescription>Match your recording and monitor.</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <FieldGroup className="grid grid-cols-1 gap-5 sm:grid-cols-2">

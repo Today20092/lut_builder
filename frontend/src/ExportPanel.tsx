@@ -46,9 +46,7 @@ export function ExportPanel({
             onCameraSettings={onCameraSettings}
           />
           <OutputSettings setup={setup} onChange={onOutputChange} />
-          <span className="mt-4 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            Output · {setup.cube_size}³ .cube
-          </span>
+          <h3 className="mt-4 font-medium">Summary</h3>
           <output className="break-all font-mono text-sm" aria-label="Output filename preview">
             {destinationFilename(setup, destination)}
           </output>
@@ -57,7 +55,7 @@ export function ExportPanel({
             {setup.imported_lut ? ` / ${setup.imported_lut.output_transfer}` : ""}
           </p>
           <p className="text-sm">
-            {setup.legal_range ? "Legal/video range" : "Full range"} ·{" "}
+            {setup.cube_size}³ · {setup.legal_range ? "Legal/video range" : "Full range"} ·{" "}
             {setup.band_mode === "stops" ? "Exposure stops" : "IRE"} ·{" "}
             {setup.fill_mode ? "Fill zones" : setup.monochrome ? "Bands on monochrome" : "Bands on color"}
           </p>

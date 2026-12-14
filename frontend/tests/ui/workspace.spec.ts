@@ -364,19 +364,17 @@ test("disclosures, palette layout and keyboard controls @checks", async ({ page 
     await expect(summary.locator("..")).not.toHaveAttribute("open")
   }
   await panel(page, "Palette")
+  await page.getByRole("button", { name: "Customize gradient", exact: true }).click()
   const items = await page
     .getByRole("list", { name: "Exposure palette legend" })
     .locator("li")
     .evaluateAll((nodes) =>
       nodes.map((node) => {
-        const { x, y } = node.getBoundingClientRect()
-        return { x, y }
+        return Math.round(node.getBoundingClientRect().x)
       }),
     )
   expect(items).toHaveLength(7)
-  const axis = page.viewportSize()!.width < 640 ? "x" : "y"
-  expect(new Set(items.map((item) => Math.round(item[axis]))).size).toBe(1)
-  await page.getByRole("button", { name: "Customize gradient", exact: true }).click()
+  expect(new Set(items).size).toBe(1)
   const blend = await page.getByLabel("Gradient blend", { exact: true }).boundingBox()
   const hue = await page.getByLabel("Hue path", { exact: true }).boundingBox()
   expect(Math.abs(blend!.y - hue!.y)).toBeLessThanOrEqual(1)
@@ -799,7 +797,7 @@ test("settings actions are reachable and preset feedback floats above navigation
       return bounds.y + bounds.height
     })
     .toBeLessThanOrEqual(nav.y)
-  const close = notification.locator('[data-slot="toast-close"]')
+  const close = notification.getByRole("button", { name: "Close toast", exact: true })
   expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(44)
   await close.focus()
   await expect(close).toHaveAccessibleName("Close toast")

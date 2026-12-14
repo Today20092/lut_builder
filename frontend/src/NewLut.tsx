@@ -66,7 +66,7 @@ export function NewLut({
     </p>
   )
   return (
-    <main className="new-lut">
+    <div className="new-lut">
       <header className="new-lut-header">
         <span className="workspace-brand">
           <BrandSymbol />
@@ -76,7 +76,7 @@ export function NewLut({
           {returning ? "Cancel" : "Skip setup"}
         </Button>
       </header>
-      <section className="new-lut-content" aria-labelledby="new-lut-title">
+      <main className="new-lut-content" aria-labelledby="new-lut-title">
         <nav aria-label="New LUT progress">
           <ol className="new-lut-progress">
             <li aria-current={step === 0 ? "step" : undefined}>1. Camera</li>
@@ -195,7 +195,7 @@ export function NewLut({
           </>
         )}
         {step === 0 && restoreNote}
-      </section>
-    </main>
+      </main>
+    </div>
   )
 }
