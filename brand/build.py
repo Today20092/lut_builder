@@ -6,6 +6,7 @@
 
 import io
 import json
+import shutil
 from math import sqrt
 from pathlib import Path
 
@@ -224,3 +225,8 @@ assert Image.open(HERE / "icons/favicon.ico").info["sizes"] == {
 assert not [
     p for p in HERE.glob("*/*.svg") if "<text" in p.read_text(encoding="utf-8")
 ], "lettering must be outlines"
+
+# The app and the manual serve their own copies of the browser and home screen icons.
+for public in ("frontend/public", "frontend/manual/public"):
+    for name in ("favicon.svg", "favicon.ico", "apple-touch-icon.png"):
+        shutil.copyfile(HERE / "icons" / name, HERE.parent / public / name)

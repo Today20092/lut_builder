@@ -1,6 +1,6 @@
 {
   "$schema": "https://ui.shadcn.com/schema.json",
-  "style": "base-rhea",
+  "style": "ui-sdk-rhea",
   "rsc": false,
   "tsx": true,
   "tailwind": {
@@ -20,8 +20,5 @@
     "hooks": "@/hooks"
   },
   "menuColor": "default-translucent",
-  "menuAccent": "subtle",
-  "registries": {
-    "@cnippet": "https://ui.cnippet.dev/r/{name}.json"
-  }
+  "menuAccent": "subtle"
 }

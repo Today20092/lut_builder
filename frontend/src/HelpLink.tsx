@@ -14,6 +14,9 @@ export function ExternalLink({ children, ...props }: ComponentProps<"a">) {
 
 export function HelpLink(props: ComponentProps<"a">) {
   return (
-    <ExternalLink {...props} className="inline-flex min-h-11 items-center gap-1 text-sm underline underline-offset-4" />
+    <ExternalLink
+      {...props}
+      className="-my-3 inline-flex min-h-11 items-center gap-1 text-sm underline underline-offset-4"
+    />
   )
 }

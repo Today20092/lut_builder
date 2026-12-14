@@ -54,7 +54,7 @@ The name is drawn from Rubik SemiBold with slightly tighter spacing. The line on
 
 ## Change it
 
-Edit the colors or symbol in [build.py](build.py), then run this from the repository root. It rewrites every file in `svg/`, `png/` and `icons/`.
+Edit the colors or symbol in [build.py](build.py), then run this from the repository root. It rewrites every file in `svg/`, `png/` and `icons/`, and copies the browser and home screen icons into `frontend/public/` and `frontend/manual/public/`. The app header draws the small symbol in [BrandSymbol.tsx](../frontend/src/BrandSymbol.tsx); if its shape or colors change, update that file and the `.brand-symbol` colors in `frontend/src/index.css`.
 
 ```sh
 uv run brand/build.py

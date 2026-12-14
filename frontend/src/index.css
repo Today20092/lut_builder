@@ -1,3 +1,5 @@
+@layer ui-sdk;
+
 @import "tailwindcss" source("./");
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -225,6 +227,10 @@ details.border[open] > summary {
 }
 
 @media (any-pointer: coarse), (max-width: 639px) {
+  /* Icon buttons stay square when the rules below make them taller. */
+  button:where(:not([role], [data-exposure-graph] *)) {
+    min-width: 44px;
+  }
   .pointer-adjustment {
     display: none !important;
   }
@@ -240,7 +246,8 @@ details.border[open] > summary {
   .gradient-bar {
     pointer-events: none;
   }
-  button,
+  /* Checkboxes and radios are buttons too; the target size belongs to their label. */
+  button:where(:not([role="checkbox"], [role="radio"])),
   select,
   summary {
     min-height: 44px;
@@ -333,12 +340,22 @@ details.border[open] > summary {
   gap: 0.5rem;
   min-width: 0;
 }
-.workspace-brand > svg {
+/* Logo colors from brand/README.md. They belong to the symbol; the interface stays neutral. */
+.brand-symbol {
   flex-shrink: 0;
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  path:nth-of-type(1) {
+    fill: light-dark(#2f55d4, #7c9bff);
+  }
+  path:nth-of-type(2) {
+    fill: light-dark(#128a62, #3ccb97);
+  }
+  path:nth-of-type(3) {
+    fill: light-dark(#db7a06, #ffb545);
+  }
 }
-.workspace-brand h1 {
+.workspace-brand {
   font-size: 1.0625rem;
   font-weight: 650;
   letter-spacing: -0.02em;
@@ -351,6 +368,12 @@ details.border[open] > summary {
   display: grid;
   grid-template-columns: 5.5rem minmax(0, 1fr) minmax(22rem, 26rem);
   align-items: start;
+}
+/* Preview is about the photos, so they get the wider side. */
+@media (min-width: 960px) {
+  .workspace[data-section="media"] .workspace-body {
+    grid-template-columns: 5.5rem minmax(0, 1fr) minmax(0, 1.4fr);
+  }
 }
 .workspace-navigation {
   align-self: stretch;
@@ -395,7 +418,7 @@ details.border[open] > summary {
 .workspace-tab:hover {
   color: var(--foreground);
 }
-.workspace-tab[data-active],
+.workspace-tab[data-selected],
 .workspace-mobile-navigation > button[aria-current="page"] {
   border-color: var(--border);
   background: var(--background);
@@ -503,11 +526,11 @@ details.border[open] > summary {
 }
 /* Fills the window beside the fixed header, lead, axis and status rows. */
 .workspace-graph [data-exposure-graph] {
-  height: clamp(12rem, calc(100svh - 25.5rem), 32rem);
+  height: clamp(12rem, calc(100svh - 27rem), 32rem);
 }
 /* Room for the palette draft, so its Use and Cancel buttons stay above the status bar. */
 .workspace-graph:has(+ [data-draft]) [data-exposure-graph] {
-  height: clamp(6rem, calc(100svh - 35.5rem), 32rem);
+  height: clamp(6rem, calc(100svh - 37rem), 32rem);
 }
 .exposure-ramp {
   background-image: linear-gradient(
@@ -641,7 +664,7 @@ details.border[open] > summary {
   height: 1rem;
   transition: transform 160ms ease-out;
 }
-.band-inspector-toggle[data-panel-open] > svg {
+.band-inspector-toggle[data-open] > svg {
   transform: rotate(180deg);
 }
 .workspace-band-picker {
@@ -696,6 +719,13 @@ details.border[open] > summary {
   padding-right: 3.5rem;
   text-align: right;
 }
+/* The browser centers this button on the text line, not in the taller field. */
+.workspace input[type="file"] {
+  padding-block: 0;
+}
+.workspace input[type="file"]::file-selector-button {
+  height: 100%;
+}
 .workspace-adjustments :is([data-slot="input"], [data-slot="native-select"]) {
   background-color: var(--background);
 }
@@ -709,7 +739,7 @@ details.border[open] > summary {
 .band-slider [data-slot="slider-indicator"] {
   background: transparent;
 }
-.band-slider [data-slot="slider-track"]::before {
+.band-slider [data-slot="slider-track"] {
   background: color-mix(in oklch, var(--foreground), transparent 70%);
 }
 .band-slider [data-slot="slider-thumb"] {
@@ -776,7 +806,7 @@ details.border[open] > summary {
   }
 }
 @media (min-width: 960px) {
-  [data-slot="toast-viewport"] {
+  [data-slot="toast-region"] {
     bottom: 4.5rem;
   }
 }
@@ -785,19 +815,28 @@ details.border[open] > summary {
     /* 44px buttons, padding and border: the scale pins exactly below. */
     --workspace-header: calc(3.75rem + 1px);
   }
-  /* Enlarged text stacks the name above Export. Below 18rem the header then scrolls away, as the scale does. */
+  /* Enlarged text stacks the name above Next. Below 18rem the header then scrolls away, as the scale does. */
   .workspace-header {
     top: min(0px, (100vw - 18rem) * 99);
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
-    gap: 0.25rem 1rem;
+    gap: 0.25rem 0.5rem;
     padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
   }
   .workspace-file-actions,
   .workspace-header-actions > [aria-keyshortcuts],
   .workspace-navigation {
     display: none;
+  }
+  /* The bottom navigation shows which step is next; the name stays for screen readers. */
+  .workspace-next-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   /* The stage then sticks below the header for the whole page, not just this wrapper. */
   .workspace-canvas {
@@ -885,7 +924,7 @@ details.border[open] > summary {
     inset: auto 0 0;
     z-index: 40;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 0.25rem;
     padding: 0.375rem max(0.5rem, env(safe-area-inset-right)) calc(0.375rem + env(safe-area-inset-bottom))
       max(0.5rem, env(safe-area-inset-left));
@@ -933,7 +972,7 @@ details.border[open] > summary {
 .workspace fieldset {
   min-width: 0;
 }
-.workspace :is([data-slot="checkbox"], [data-slot="radio"]) {
+:is(.workspace, .new-lut) :is([data-slot="checkbox"], [data-slot="radio"]) {
   border-color: var(--control-border);
 }
 /* The component's radius exceeds half its size, which draws a checkbox as a radio. */
@@ -962,15 +1001,6 @@ details.border[open] > summary {
 .workspace-choices > button[aria-pressed="true"] {
   background: var(--accent);
   border-color: var(--foreground);
-}
-.workspace-saved-setups {
-  display: grid;
-  gap: 0.75rem;
-  padding-block: 1.25rem;
-  border-top: 1px solid var(--border);
-}
-.workspace-saved-setups {
-  margin: 1.25rem;
 }
 .workspace-radio-choice {
   display: flex;
@@ -1044,6 +1074,7 @@ details.border[open] > summary {
 }
 .workspace-panel > details,
 .workspace-panel > section,
+.workspace-panel > aside,
 .workspace-preset-panel,
 .workspace-illustration {
   margin: 1.25rem;
@@ -1068,6 +1099,19 @@ details.border[open] > summary {
   padding: 0.75rem 1.25rem 0;
   font-size: 0.6875rem;
   color: var(--muted-foreground);
+}
+.workspace-feedback-area:not(:empty) {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  margin-block: 1rem;
+  font-size: 0.875rem;
+}
+.workspace-panel-content > .workspace-feedback-area {
+  margin-inline: 1.25rem;
+}
+.workspace-sheet-content > .workspace-feedback-area {
+  margin-top: 0;
 }
 .workspace-feedback {
   display: grid;
@@ -1098,12 +1142,8 @@ details.border[open] > summary {
 }
 
 @media (max-width: 959px) {
-  [data-slot="toast-viewport"] {
+  [data-slot="toast-region"] {
     bottom: calc(5.5rem + env(safe-area-inset-bottom));
-  }
-  [data-slot="toast-close"] {
-    min-width: 2.75rem;
-    min-height: 2.75rem;
   }
 }
 @media (min-width: 960px) {
@@ -1124,7 +1164,7 @@ details.border[open] > summary {
 
   .workspace [data-slot="input"],
   .workspace [data-slot="native-select"],
-  .workspace [data-slot="toggle-group-item"] {
+  .workspace [data-slot="toggle"] {
     min-height: 3rem;
   }
   .workspace-panel label,
@@ -1162,14 +1202,11 @@ details.border[open] > summary {
     font-size: 1rem;
   }
 
-  .workspace {
-    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
-  }
-
   .workspace-choices > button {
     min-height: 3rem;
   }
   .workspace-panel > section,
+  .workspace-panel > aside,
   .workspace-panel > details,
   .workspace-panel > .workspace-task,
   .workspace-preset-panel,
@@ -1179,17 +1216,21 @@ details.border[open] > summary {
 
   .workspace-panel input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
   .workspace-panel select,
-  .workspace-panel button {
+  .workspace-panel button:where(:not([role="checkbox"], [role="radio"])),
+  .workspace-panel label:has(> [data-slot="checkbox"]) {
     min-height: 3rem;
+  }
+  .workspace-panel button:where(:not([role])) {
+    min-width: 3rem;
   }
   .workspace-panel label {
     gap: 0.5rem;
   }
-  .workspace-feedback-area {
-    margin-top: 1.5rem;
-  }
   .workspace-panel-content {
     padding-bottom: 1.5rem;
+  }
+  .workspace-panel-content > .workspace-feedback-area {
+    margin-inline: 1rem;
   }
 }
 
@@ -1238,7 +1279,7 @@ details.border[open] > summary {
   font-weight: 650;
 }
 .new-lut-content select,
-.new-lut-content button {
+.new-lut-content button:where(:not([role="radio"])) {
   min-height: 3rem;
   font-size: 1rem;
 }
@@ -1275,10 +1316,34 @@ details.border[open] > summary {
   outline: 2px solid var(--ring);
   outline-offset: 3px;
 }
+/* Starting stays in reach, with the choice it applies to, however far the presets scroll. */
 .new-lut-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+  padding-block: 0.75rem max(0.75rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--background);
+}
+.new-lut-choice {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.875rem;
+  line-height: 1.25;
+  text-align: right;
+}
+@media (max-width: 23rem) {
+  .new-lut-choice {
+    display: none;
+  }
+}
+/* Keyboard focus must not land behind the sticky actions. */
+html:has(.new-lut-actions) {
+  scroll-padding-bottom: 6rem;
 }
 .export-handoff {
   display: grid;
@@ -1375,16 +1440,16 @@ details.border[open] > summary {
 .workspace-import-settings .workspace-task {
   margin: 0;
 }
-.workspace [data-workspace-section="configuration"] {
+.workspace [data-workspace-section="camera"] {
   gap: 0.25rem;
 }
-.workspace [data-workspace-section="configuration"] > .workspace-task [data-slot="card"] {
+.workspace [data-workspace-section="camera"] > .workspace-task [data-slot="card"] {
   background: transparent;
   border: 0;
   box-shadow: none;
 }
-.workspace [data-workspace-section="configuration"] > .workspace-task [data-slot="card-header"],
-.workspace [data-workspace-section="configuration"] > .workspace-task [data-slot="card-content"] {
+.workspace [data-workspace-section="camera"] > .workspace-task [data-slot="card-header"],
+.workspace [data-workspace-section="camera"] > .workspace-task [data-slot="card-content"] {
   padding-inline: 0;
 }
 .workspace-fields > .workspace-settings-group {
@@ -1393,7 +1458,7 @@ details.border[open] > summary {
 .workspace-settings-actions {
   display: grid;
   gap: 0.5rem;
-  margin: 1.25rem;
+  margin-top: 1.25rem;
 }
 .workspace-settings-actions > :is(button, a) {
   justify-content: start;
@@ -1435,10 +1500,6 @@ details.border[open] > summary {
 .workspace-sheet[open] {
   opacity: 1;
   transform: translateY(0);
-}
-.workspace-sheet:has(#export) {
-  height: min(54rem, calc(100dvh - 2rem));
-  scrollbar-gutter: stable;
 }
 .workspace-sheet::backdrop {
   background: #0008;
@@ -1484,14 +1545,14 @@ details.border[open] > summary {
   padding: 1.25rem;
   padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
 }
-.workspace-sheet-content .workspace-panel > aside > [data-slot="card"] {
+.workspace-panel > aside > [data-slot="card"] {
   border: 0;
   border-radius: 0;
   padding: 0;
   box-shadow: none;
   background: transparent;
 }
-.workspace-sheet-content .workspace-panel > aside > [data-slot="card"] > [data-slot^="card-"] {
+.workspace-panel > aside > [data-slot="card"] > [data-slot^="card-"] {
   padding-inline: 0;
 }
 .workspace-sheet-content input:not([type="checkbox"]):not([type="radio"]),
@@ -1502,8 +1563,53 @@ details.border[open] > summary {
 .workspace-sheet-content [data-slot="native-select-wrapper"] {
   width: 100%;
 }
-.workspace-sheet-content > button {
-  margin-top: 1rem;
+/* Download stays in reach below a long band list, above the status bar or phone navigation. */
+.workspace {
+  --export-bottom: var(--workspace-status);
+}
+#export {
+  overflow: visible;
+}
+#export > [data-slot="card-footer"] {
+  z-index: 1;
+  padding-block: 0.75rem;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--sidebar);
+}
+.workspace-cancel {
+  z-index: 2;
+  display: flex;
+  width: calc(100% - 2.5rem);
+  margin: 0 1.25rem 0.75rem;
+  background: var(--sidebar);
+}
+@media (min-width: 960px) and (min-height: 640px) {
+  #export > [data-slot="card-footer"],
+  .workspace-cancel {
+    position: sticky;
+    bottom: var(--export-bottom);
+  }
+}
+@media (max-width: 959px) and (min-height: 640px) {
+  .workspace {
+    --export-bottom: calc(4.25rem + 1px + env(safe-area-inset-bottom));
+  }
+  @container workspace-body (min-width: 18rem) {
+    #export > [data-slot="card-footer"],
+    .workspace-cancel {
+      position: sticky;
+      bottom: var(--export-bottom);
+    }
+  }
+}
+/* Cancel sits under Download while a LUT is generated; both stay in view. */
+.workspace-panel-content:has(> .workspace-cancel) #export > [data-slot="card-footer"] {
+  padding-bottom: 3.5rem;
+}
+/* Keyboard focus must not land behind the sticky Download. */
+html:has(.workspace[data-section="export"]) {
+  scroll-padding-bottom: min(12rem, 45svh);
 }
 @media (max-width: 959px) {
   .workspace-sheet {
@@ -1526,7 +1632,7 @@ details.border[open] > summary {
   .workspace-sheet-content .workspace-panel {
     margin: 0;
   }
-  .workspace-sheet-content .workspace-panel button {
+  .workspace-sheet-content .workspace-panel button:where(:not([role="checkbox"], [role="radio"])) {
     min-height: 3rem;
   }
 
@@ -1578,7 +1684,7 @@ html {
   gap: 1rem;
   min-width: 0;
 }
-.workspace [data-workspace-section="configuration"] {
+.workspace [data-workspace-section="camera"] {
   gap: 1rem;
   margin: 1rem;
 }
@@ -1599,9 +1705,6 @@ html {
 }
 .workspace .workspace-settings-section[data-slot="card"] > [data-slot="card-header"] > [data-slot="card-title"] {
   display: block;
-}
-.workspace .workspace-saved-setups.workspace-settings-section {
-  margin: 1rem;
 }
 
 .workspace-settings-section .workspace-panel {
@@ -1632,11 +1735,6 @@ html {
   }
 }
 @media (max-width: 959px) {
-  [data-color-positioner] {
-    position: fixed !important;
-    inset: auto 0 0 !important;
-    transform: none !important;
-  }
   [data-color-picker] {
     width: 100vw;
     max-width: 100vw;
@@ -1684,7 +1782,7 @@ html {
   [data-exposure-graph] {
     forced-color-adjust: none;
   }
-  [data-slot="toggle-group-item"][data-pressed],
+  [data-slot="toggle"][data-pressed],
   .workspace-mode label:has([data-checked]),
   .workspace-mobile-navigation [aria-current="page"] {
     forced-color-adjust: none;
@@ -1695,7 +1793,7 @@ html {
     outline: 3px solid Highlight;
     outline-offset: 2px;
   }
-  label:has(input:focus-visible) {
+  label:has(:focus-visible) {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }

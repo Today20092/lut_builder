@@ -22,10 +22,10 @@ The exposure diagram is different: it illustrates settings. The local Workbench'
 A supported file does not prove its camera profile. Confirm the recording/export path; do not use a display-rendered screenshot as camera-log evidence.
 :::
 
-1. In **Preview and camera verification**, choose **Still** and **Choose camera still**.
+1. In **Preview → Camera verification**, choose **Still** and **Choose camera still**.
 2. Use an untagged, non-interlaced 16-bit RGB PNG without alpha, or a float32 RGB PFM. Export unchanged camera RGB without a viewing transform. JPEG, RAW, and ordinary 8-bit screenshots are not suitable.
 3. Select the source transfer function and gamut to match both the file's known recording/export path and **Camera recording**. Confirm the range and source facts using the checkboxes shown. A file extension cannot establish these facts.
-4. Choose the verification action once it is enabled. Read the status and provenance before interpreting the image.
+4. Choose the verification action once it is enabled. Until then, **To verify** names the next missing step. Read the status and provenance before interpreting the image.
 
 Limits: 4,194,304 decoded pixels and 48 MiB plus header. Unsupported tags, pixel formats, or interpretations are rejected rather than converted silently.
 

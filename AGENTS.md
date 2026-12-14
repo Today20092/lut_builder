@@ -49,11 +49,19 @@ each kind of change you made:
 | Anything | `scripts/check.sh` |
 | Python, or frontend logic | `scripts/check.sh --full`; `uv run pytest -q tests/test_setup.py` for one file while working |
 | LUT calculation or camera profiles, in either language | The browser/Python comparison. `--full` runs it, `pnpm test` does not: `node --experimental-strip-types --test frontend/tests/python-parity.mjs frontend/tests/imported-lut-parity.mjs` |
-| Layout, styling or controls | `pnpm verify:fast` while working, then `pnpm verify:full`, and look at the screenshots of changed screens: [UI quality checks](docs/testing/ui-quality.md) |
+| Layout, styling or controls | The unit tests, then hand the user a running dev server. Details: [UI quality checks](docs/testing/ui-quality.md) |
 | Markup, control or accessible names | Also `pnpm check:browser`, the Pages build in a real browser |
 | Local server or workspace launch | [Local workspace checks](docs/testing/integration.md) |
 | Still or video verification | [Still](docs/still-verification.md), [video](docs/testing/video-verification.md). Both need local FFmpeg/FFprobe |
 | CI workflows or check selection | `node --test .github/scripts/*.test.mjs`; rules in [CI selection](docs/testing/ci.md) |
+
+The user tests the app. For UI work, start or reuse the dev server
+(`pnpm exec vite --host 0.0.0.0`), check that its Tailscale URL responds, and give
+them that URL. Do not take or review screenshots unless the user asks. For one
+specific doubt, use the `browse` MCP server. CI runs the browser behaviour tests.
+
+UI components come from shadcn's UI SDK base (beta, exact version pinned). Before
+using or changing one, read `frontend/node_modules/@ui-sdk/react/docs/llms.txt`.
 
 Report unavailable tools and skipped checks. Dated reports in `docs/testing/archive/`
 record past results, not current instructions.

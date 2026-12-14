@@ -13,7 +13,7 @@ type Library = ReturnType<typeof useSetupLibrary>
 export function LibraryProblem({ library }: { library: Library }) {
   if (library.state.kind !== "damaged") return null
   return (
-    <Alert variant="error" className="p-3">
+    <Alert variant="destructive" className="p-3">
       <AlertDescription>{library.state.message}</AlertDescription>
     </Alert>
   )
@@ -118,7 +118,7 @@ export function LoadSetup({
             </p>
           )}
           {library.deleteError && (
-            <Alert variant="error" className="sm:col-span-2">
+            <Alert variant="destructive" className="sm:col-span-2">
               <AlertDescription>{library.deleteError}</AlertDescription>
             </Alert>
           )}
@@ -134,13 +134,15 @@ export function SaveSetup({ library }: { library: Library }) {
     <Card>
       <CardHeader>
         <CardTitle className="workspace-section-heading">
-          <h2>Save setup · optional</h2>
+          <h4>Save a named copy</h4>
         </CardTitle>
-        <CardDescription>Keep your settings for next time.</CardDescription>
+        <CardDescription>
+          Your current work is kept on this device by itself. Save a copy to switch between setups.
+        </CardDescription>
       </CardHeader>
       <CardContent className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] items-end gap-3">
         <label className="grid gap-1 text-sm font-medium">
-          Preset name
+          Setup name
           <Input
             id="setup-name"
             className="w-full min-w-0"
@@ -188,7 +190,7 @@ export function SaveSetup({ library }: { library: Library }) {
           {saveFeedback?.kind === "done" && saveFeedback.message}
         </p>
         {saveFeedback?.kind === "failed" && (
-          <Alert variant="error" className="sm:col-span-2">
+          <Alert variant="destructive" className="sm:col-span-2">
             <AlertDescription>{saveFeedback.message}</AlertDescription>
           </Alert>
         )}

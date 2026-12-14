@@ -1,6 +1,6 @@
 import { type ReactNode } from "react"
 import { ChevronRight, Settings2, type LucideIcon } from "lucide-react"
-import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { cn } from "@/lib/utils"
 
 /** Routine options expand in place on every screen size. */
@@ -66,12 +66,12 @@ export function InlineDisclosure({
   return (
     <Collapsible className={className}>
       <CollapsibleTrigger
-        className={cn("flex min-h-6 items-center gap-1 text-left [&[data-panel-open]>svg]:rotate-90", triggerClassName)}
+        className={cn("flex min-h-6 items-center gap-1 text-left [&[data-open]>svg]:rotate-90", triggerClassName)}
       >
         <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 transition-transform" />
         {title}
       </CollapsibleTrigger>
-      <CollapsiblePanel keepMounted>{children}</CollapsiblePanel>
+      <CollapsibleContent keepMounted>{children}</CollapsibleContent>
     </Collapsible>
   )
 }

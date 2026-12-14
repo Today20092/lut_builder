@@ -1,30 +1,39 @@
 import { ExternalLink } from "./HelpLink"
 import { Children, isValidElement, useState, type ReactNode } from "react"
-import { Tabs, TabsPanel, TabsPrimitive, TabsTab } from "@/components/ui/tabs"
+import { Tabs, TabsList, TabsTab } from "@ui-sdk/react/tabs"
 import {
+  ArrowRight,
   BookOpen,
+  Camera,
   Download,
   Image,
-  Layers,
+  Menu,
   MessageSquareWarning,
-  Settings2,
   SlidersHorizontal,
   WandSparkles,
 } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { BrandSymbol } from "./BrandSymbol"
 import type { Setup } from "./editor"
 import { browserInterpretations } from "./lutEngine"
 import { useMobileWorkspace, useWorkspaceLocation } from "./workspaceNavigation"
 import { ImportedLookPreview } from "./ImportedLookPreview"
 import { WorkspaceSheet } from "./WorkspaceSheet"
 
+/** The order someone makes a LUT in. Navigation and the Next button both follow it. */
 const destinations = [
+  {
+    value: "camera",
+    label: "Camera",
+    icon: Camera,
+    description: "What you record with, and the display you watch on.",
+  },
   {
     value: "presets",
     label: "Presets",
     icon: WandSparkles,
-    description: "Choose a starting exposure arrangement.",
+    description: "Using a preset replaces your bands and mode. Camera, output and warnings stay the same.",
   },
   {
     value: "bands",
@@ -36,13 +45,13 @@ const destinations = [
     value: "media",
     label: "Preview",
     icon: Image,
-    description: "Preview a sample image or verify your own camera media.",
+    description: "See the look on a photo, or verify the LUT on camera footage.",
   },
   {
-    value: "configuration",
-    label: "Settings",
-    icon: Settings2,
-    description: "Camera, output and saved work.",
+    value: "export",
+    label: "Export",
+    icon: Download,
+    description: "Choose where the LUT will be used, check the summary, then download it.",
   },
 ] as const
 
@@ -78,10 +87,12 @@ export function WorkspaceShell({
   onNew: () => void
 }) {
   const { section, open } = useWorkspaceLocation()
-  const [exporting, setExporting] = useState(false)
+  const [showingSetups, setShowingSetups] = useState(false)
   const mobile = useMobileWorkspace()
   const destination = section === "palette" ? "bands" : section
-  const screen = destinations.find((item) => item.value === destination)!
+  const step = destinations.findIndex((item) => item.value === destination)
+  const screen = destinations[step]!
+  const next = destinations[step + 1]
   const panels = Children.toArray(children)
   const content = (value: string) =>
     panels.filter(
@@ -90,10 +101,11 @@ export function WorkspaceShell({
     )
   const extras = panels.filter((child) => !isValidElement(child) || child.type !== WorkspacePanel)
   const editBands = () => open("bands")
-  // Two frames: opening a section moves focus to its heading first.
-  const openSavedSetup = (field: string) => {
-    open("configuration")
-    requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(field)?.focus()))
+  // Two frames: the sheet moves focus first, both when it opens and when it closes.
+  const afterSheet = (run: () => void) => requestAnimationFrame(() => requestAnimationFrame(run))
+  const openSetups = (field: string) => {
+    setShowingSetups(true)
+    afterSheet(() => document.getElementById(field)?.focus())
   }
 
   return (
@@ -103,10 +115,6 @@ export function WorkspaceShell({
       data-imported={Boolean(setup.imported_lut)}
       onClick={(event) => {
         if (event.target instanceof Element && event.target.closest('[data-workspace-action="review-palette"]')) {
-          const state = { ...window.history.state }
-          delete state.lutBuilderSheet
-          window.history.replaceState(state, "")
-          setExporting(false)
           open("palette")
         }
       }}
@@ -116,43 +124,72 @@ export function WorkspaceShell({
       </a>
       <header className="workspace-header">
         <div className="workspace-brand">
-          <Layers aria-hidden="true" />
+          <BrandSymbol />
           <h1>LUT Builder</h1>
         </div>
         <div className="workspace-file-actions" role="group" aria-label="Setup">
           <Button type="button" variant="ghost" onClick={onNew} disabled={busy}>
             New<span className="sr-only"> LUT</span>
           </Button>
-          <Button type="button" variant="ghost" onClick={() => openSavedSetup("saved-setup")} disabled={busy}>
+          <Button type="button" variant="ghost" onClick={() => openSetups("saved-setup")} disabled={busy}>
             Open<span className="sr-only"> setup</span>
           </Button>
-          <Button type="button" variant="ghost" onClick={() => openSavedSetup("setup-name")} disabled={busy}>
+          <Button type="button" variant="ghost" onClick={() => openSetups("setup-name")} disabled={busy}>
             Save<span className="sr-only"> setup</span>
           </Button>
         </div>
         <div className="workspace-header-actions">
           {shortcuts}
-          <Button type="button" onClick={() => setExporting(true)}>
-            <Download data-icon="inline-start" aria-hidden="true" />
-            Export LUT
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-haspopup="dialog"
+            aria-label="Setups and help"
+            title="Setups and help"
+            onClick={() => setShowingSetups(true)}
+          >
+            <Menu aria-hidden="true" />
           </Button>
+          {next && (
+            <Button
+              type="button"
+              className="workspace-next"
+              aria-label={`Next: ${next.label}`}
+              onClick={() => open(next.value)}
+              disabled={busy}
+            >
+              <span>
+                Next<span className="workspace-next-name">: {next.label}</span>
+              </span>
+              <ArrowRight data-icon="inline-end" aria-hidden="true" />
+            </Button>
+          )}
         </div>
       </header>
       <Tabs
         value={destination}
         onValueChange={(value) => open(value as typeof destination)}
+        activation="manual"
         className="workspace-body"
         render={<main />}
       >
         <nav className="workspace-navigation" aria-label="Workbench sections">
-          <TabsPrimitive.List className="workspace-tabs" activateOnFocus={false} aria-label="Editing sections">
+          <TabsList className="workspace-tabs" aria-label="Editing sections">
             {destinations.map(({ value, label, icon: Icon }) => (
-              <TabsTab key={value} value={value} disabled={busy} className="workspace-tab">
+              <TabsTab
+                key={value}
+                id={`workspace-tab-${value}`}
+                aria-controls={`workspace-panel-${value}`}
+                value={value}
+                disabled={busy}
+                className="workspace-tab"
+              >
                 <Icon aria-hidden="true" />
                 <span>{label}</span>
               </TabsTab>
             ))}
-          </TabsPrimitive.List>
+          </TabsList>
         </nav>
         <div className="workspace-canvas">
           <div className="workspace-lead">
@@ -166,10 +203,6 @@ export function WorkspaceShell({
                 {setup.legal_range ? "Legal" : "Full"} range · {setup.cube_size}³
               </p>
             </div>
-            <Button type="button" variant="ghost" onClick={() => open("configuration")} disabled={busy}>
-              <Settings2 data-icon="inline-start" aria-hidden="true" />
-              Setup
-            </Button>
           </div>
           <div className="workspace-stage-tools">{stageTools}</div>
           <section className="workspace-stage" aria-label="Exposure workspace">
@@ -204,9 +237,17 @@ export function WorkspaceShell({
             )}
           </div>
           <div id="workspace-panel-content" className="workspace-panel-content">
-            {!mobile && feedback}
+            {!showingSetups && <div className="workspace-feedback-area">{feedback}</div>}
             {destinations.map(({ value }) => (
-              <TabsPanel key={value} value={value} keepMounted tabIndex={0}>
+              // Not UI SDK's TabsPanel: beta.25 can leave it inert after a switch, and the whole screen ignores clicks.
+              <div
+                key={value}
+                role="tabpanel"
+                id={`workspace-panel-${value}`}
+                aria-labelledby={`workspace-tab-${value}`}
+                tabIndex={0}
+                hidden={value !== destination}
+              >
                 <fieldset disabled={busy} inert={busy} className="@container workspace-fields">
                   {value === "media" && (
                     <div className="workspace-illustration">{illustration(section === "media")}</div>
@@ -219,41 +260,10 @@ export function WorkspaceShell({
                   ) : (
                     content(value)
                   )}
-                  {value === "configuration" && (
-                    <>
-                      <section className="workspace-saved-setups workspace-settings-section" aria-label="Saved setups">
-                        <h3 className="text-base font-semibold">Saved setups</h3>
-                        {content("files")}
-                      </section>
-                      <section className="workspace-settings-actions" aria-label="Workspace actions">
-                        <Button type="button" variant="outline" onClick={onNew}>
-                          <WandSparkles aria-hidden="true" />
-                          New LUT
-                        </Button>
-                        {[
-                          {
-                            label: "Help / Manual",
-                            href: `${import.meta.env.BASE_URL}docs/`,
-                            icon: BookOpen,
-                          },
-                          {
-                            label: "Report an issue",
-                            href: "https://github.com/Today20092/lut_builder/issues/new/choose",
-                            icon: MessageSquareWarning,
-                          },
-                        ].map(({ label, href, icon: Icon }) => (
-                          <ExternalLink key={label} className={buttonVariants({ variant: "ghost" })} href={href}>
-                            <Icon data-icon="inline-start" aria-hidden="true" />
-                            {label}
-                          </ExternalLink>
-                        ))}
-                      </section>
-                    </>
-                  )}
                 </fieldset>
-              </TabsPanel>
+              </div>
             ))}
-            {mobile && <div className="workspace-feedback-area">{feedback}</div>}
+            {extras}
           </div>
         </aside>
       </Tabs>
@@ -273,11 +283,45 @@ export function WorkspaceShell({
           </Button>
         ))}
       </nav>
-      <WorkspaceSheet open={exporting} title="Export LUT" onClose={() => setExporting(false)}>
+      <WorkspaceSheet open={showingSetups} title="Setups and help" onClose={() => setShowingSetups(false)}>
+        {/* The page behind is out of reach while the sheet is open, so storage problems move here. */}
+        {showingSetups && <div className="workspace-feedback-area">{feedback}</div>}
         <fieldset disabled={busy} inert={busy} className="workspace-fields">
-          {content("export")}
+          <section className="workspace-settings-section" aria-label="Saved setups">
+            <h3 className="text-base font-semibold">Saved setups</h3>
+            {content("files")}
+          </section>
+          <section className="workspace-settings-actions" aria-label="Workspace actions">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setShowingSetups(false)
+                afterSheet(onNew)
+              }}
+            >
+              <WandSparkles aria-hidden="true" />
+              New LUT
+            </Button>
+            {[
+              {
+                label: "Help / Manual",
+                href: `${import.meta.env.BASE_URL}docs/`,
+                icon: BookOpen,
+              },
+              {
+                label: "Report an issue",
+                href: "https://github.com/Today20092/lut_builder/issues/new/choose",
+                icon: MessageSquareWarning,
+              },
+            ].map(({ label, href, icon: Icon }) => (
+              <ExternalLink key={label} className={buttonVariants({ variant: "ghost" })} href={href}>
+                <Icon data-icon="inline-start" aria-hidden="true" />
+                {label}
+              </ExternalLink>
+            ))}
+          </section>
         </fieldset>
-        {extras}
       </WorkspaceSheet>
     </div>
   )

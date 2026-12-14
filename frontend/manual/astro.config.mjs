@@ -2,10 +2,11 @@ import { defineConfig } from "astro/config"
 import starlight from "@astrojs/starlight"
 
 const pages = process.env.LUT_BUILDER_PAGES === "true"
+const base = pages ? "/lut_builder/docs" : "/docs"
 
 export default defineConfig({
   site: "https://today20092.github.io",
-  base: pages ? "/lut_builder/docs" : "/docs",
+  base,
   trailingSlash: "always",
   outDir: "../../src/lut_builder/static/docs",
   integrations: [starlight({
@@ -14,6 +15,10 @@ export default defineConfig({
     social: [
       { icon: "github", label: "GitHub project", href: "https://github.com/Today20092/lut_builder" },
       { icon: "heart", label: "Support this project on Ko-fi", href: "https://ko-fi.com/ayoubab1" },
+    ],
+    head: [
+      { tag: "link", attrs: { rel: "icon", href: `${base}/favicon.ico`, sizes: "32x32" } },
+      { tag: "link", attrs: { rel: "apple-touch-icon", href: `${base}/apple-touch-icon.png` } },
     ],
     customCss: ["./src/styles/manual.css"],
     components: { Sidebar: "./src/components/Sidebar.astro" },

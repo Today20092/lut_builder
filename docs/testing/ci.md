@@ -80,8 +80,7 @@ Cancel-in-progress keeps only the latest workflow for a ref.
 
 During editing, run the affected Python test file or frontend unit/UI test before
 the broader checks required by [AGENTS.md](../../AGENTS.md). Use
-[UI quality guidance](ui-quality.md) for representative viewport/theme selection
-and screenshot review.
+[UI quality guidance](ui-quality.md) for handing UI work to the user.
 
 Run the selection/gate tests without installing project dependencies:
 

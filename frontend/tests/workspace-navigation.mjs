@@ -5,23 +5,17 @@ export async function enterWorkspace(page) {
 }
 
 export async function navigateWorkspace(page, name, activate = (locator) => locator.click()) {
-  const sheet = page.getByRole("dialog", { name: "Export LUT", exact: true })
+  const sheet = page.getByRole("dialog", { name: "Setups and help", exact: true })
   if (await sheet.isVisible()) {
-    if (name === "Export") return
-    await activate(page.getByRole("button", { name: "Close Export LUT", exact: true }))
+    if (name === "Setups") return
+    await activate(page.getByRole("button", { name: "Close Setups and help", exact: true }))
     await sheet.waitFor({ state: "hidden" })
   }
-  if (name === "Export") {
-    await activate(page.getByRole("button", { name: "Export LUT", exact: true }))
+  if (name === "Setups") {
+    await activate(page.getByRole("button", { name: "Setups and help", exact: true }))
     return
   }
-  const destination = ["Bands", "Palette"].includes(name)
-    ? "Edit"
-    : ["Configure", "Setups"].includes(name)
-      ? "Settings"
-      : name === "Media"
-        ? "Preview"
-        : name
+  const destination = ["Bands", "Palette"].includes(name) ? "Edit" : name === "Media" ? "Preview" : name
   const control =
     page.viewportSize().width < 960
       ? page

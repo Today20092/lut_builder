@@ -251,7 +251,7 @@ export function ImportedLookSettings({
           </fieldset>
         )}
         {draft && (
-          <Button variant="outline" onClick={cancel}>
+          <Button variant="outline" className="mt-3 w-full" onClick={cancel}>
             <X data-icon="inline-start" aria-hidden="true" />
             Cancel LUT import
           </Button>

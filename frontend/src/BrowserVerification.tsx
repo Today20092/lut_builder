@@ -1,6 +1,6 @@
 import { Input } from "@/components/ui/input"
 import { RadioChoice, RadioChoices } from "./RadioChoices"
-import { NumberField, NumberFieldGroup, NumberFieldInput } from "@/components/ui/number-field"
+import { NumberInput } from "@/components/ui/number-input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { NativeSelect } from "@/components/ui/native-select"
@@ -9,7 +9,7 @@ import { VideoIcon, ChevronLeft, ChevronRight, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { Effect } from "effect"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card"
 import { CheckedImage, SdrViewDescription } from "./CameraVerification"
 import { browserInterpretations } from "./lutEngine"
 import { browserVerification } from "./browserVerificationClient"
@@ -18,7 +18,7 @@ import { browserVerifiedResult, type VerifiedResult } from "./verifiedResult"
 import type { VideoInfo } from "./browserMedia"
 import type { BrowserResult } from "./browserVerificationWorker"
 import type { Setup } from "./editor"
-import { isTypingTarget } from "./keyboard"
+import { isInDialog, isTypingTarget } from "./keyboard"
 import { setupIdentity } from "./importedLut"
 
 const field = "w-full min-w-0"
@@ -173,6 +173,19 @@ export function BrowserVerification({ setup }: { setup: Setup }) {
       depth === String(video.bitDepth))
   const ready =
     file && !busy && interpretation.confirmed && !mismatch && videoReady && (kind === "Video" || rangeConfirmed)
+  const isVideo = kind === "Video"
+  const requirements: [unmet: boolean, step: string][] = [
+    [!file, `Choose a camera ${kind.toLowerCase()}.`],
+    [isVideo && !video, "Inspect the video."],
+    [isVideo && !frame, "Choose a frame from the inspected interval."],
+    [isVideo && !videoReady, "Confirm the matrix, signal range, chroma location and bit depth."],
+    [!interpretation.transfer || !interpretation.gamut, "Choose the source transfer function and gamut."],
+    [mismatch, `Match the source to ${setup.profile}, or change it in Camera.`],
+    [!isVideo && !rangeConfirmed, "Confirm the RGB code values."],
+    [!interpretation.confirmed, "Confirm the source details."],
+  ]
+  // The form asks for these in order, so the first unmet one is the next step.
+  const missing = requirements.find(([unmet]) => unmet)?.[1]
   function stepFrame(direction: number, count = 1) {
     if (busy || !video || !Number.isInteger(frameIndex) || !frame) return
     const next = Math.max(0, Math.min(video.frames.length - 1, frameIndex + direction * count))
@@ -196,7 +209,8 @@ export function BrowserVerification({ setup }: { setup: Setup }) {
           event.ctrlKey ||
           event.metaKey ||
           event.repeat ||
-          (event.target instanceof Element && event.target.closest('dialog, [aria-label="Verified image preview"]'))
+          isInDialog(event.target) ||
+          (event.target instanceof Element && event.target.closest('[aria-label="Verified image preview"]'))
         )
           return
         if (kind === "Video" && video && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
@@ -206,7 +220,6 @@ export function BrowserVerification({ setup }: { setup: Setup }) {
       }}
     >
       <CardHeader>
-        <CardTitle>Preview and camera verification</CardTitle>
         <CardDescription>
           Apply the exact exported LUT to your camera still or selected video frame, entirely on this device.
         </CardDescription>
@@ -235,7 +248,8 @@ export function BrowserVerification({ setup }: { setup: Setup }) {
           Choose camera {kind.toLowerCase()}
           <Input
             key={kind}
-            className="min-w-0"
+            className="min-w-0 text-transparent file:text-foreground"
+            aria-describedby="verification-source"
             type="file"
             accept={kind === "Still" ? ".png,.pfm" : ".mov,.mp4,.mkv"}
             onChange={(event) => {
@@ -244,7 +258,10 @@ export function BrowserVerification({ setup }: { setup: Setup }) {
             }}
           />
         </label>
-        <p className="break-all text-sm">{file?.name ?? "No source selected."}</p>
+        {/* The picker is cleared after each choice so the same file can be chosen again; this is the real state. */}
+        <p id="verification-source" className="break-all text-sm">
+          {file ? `Selected: ${file.name}` : "No file selected."}
+        </p>
         <p className="text-xs text-muted-foreground">
           {kind === "Still"
             ? "Untagged, non-interlaced 16-bit RGB PNG without alpha, or float32 RGB PFM; up to 48 MiB plus header. Export unchanged camera RGB without a viewing transform. JPEG and RAW are unsupported."
@@ -255,10 +272,10 @@ export function BrowserVerification({ setup }: { setup: Setup }) {
           <>
             <label className="grid gap-1 text-sm">
               Seek time (seconds from stream start)
-              <NumberField
+              <NumberInput
                 min={0}
                 max={300}
-                step={0.1}
+                step={0.001}
                 value={seconds === "" ? null : Number(seconds)}
                 onValueChange={(value) => {
                   clear()
@@ -267,11 +284,8 @@ export function BrowserVerification({ setup }: { setup: Setup }) {
                   setOrdinal("0")
                   change("confirmed", false)
                 }}
-              >
-                <NumberFieldGroup>
-                  <NumberFieldInput className={field} />
-                </NumberFieldGroup>
-              </NumberField>
+                className={field}
+              />
             </label>
             <Button
               variant="outline"
@@ -308,7 +322,7 @@ export function BrowserVerification({ setup }: { setup: Setup }) {
             </div>
             <label className="grid gap-1 text-sm">
               Frame in inspected interval (from 0)
-              <NumberField
+              <NumberInput
                 min={0}
                 max={video.frames.length - 1}
                 step={1}
@@ -317,11 +331,8 @@ export function BrowserVerification({ setup }: { setup: Setup }) {
                   setOrdinal(value === null ? "" : String(value))
                   change("confirmed", false)
                 }}
-              >
-                <NumberFieldGroup>
-                  <NumberFieldInput className={field} />
-                </NumberFieldGroup>
-              </NumberField>
+                className={field}
+              />
             </label>
             <p className="text-xs">
               {video.frames.length} frames in this interval · {video.stream.width} × {video.stream.height} ·{" "}
@@ -344,7 +355,7 @@ export function BrowserVerification({ setup }: { setup: Setup }) {
                 (frame.color_primaries &&
                   !["unknown", "unspecified"].includes(frame.color_primaries) &&
                   frame.color_primaries.toLowerCase() !== interpretation.gamut.toLowerCase())) && (
-                <Alert variant="error" className="text-amber-700 dark:text-amber-300">
+                <Alert variant="destructive" className="text-amber-700 dark:text-amber-300">
                   <AlertDescription>
                     Reported transfer/primaries differ from the selected source interpretation. This may be a
                     transformed proxy or inaccurate metadata; verify only if your recording/export workflow confirms the
@@ -410,8 +421,8 @@ export function BrowserVerification({ setup }: { setup: Setup }) {
           <label className="flex items-start gap-2 text-sm">
             <Checkbox
               checked={rangeConfirmed}
-              onCheckedChange={(event: boolean) => {
-                setRangeConfirmed(event)
+              onCheckedChange={(checked) => {
+                setRangeConfirmed(checked === true)
                 change("confirmed", false)
               }}
             />
@@ -422,14 +433,14 @@ export function BrowserVerification({ setup }: { setup: Setup }) {
         <label className="flex items-start gap-2 text-sm">
           <Checkbox
             checked={interpretation.confirmed}
-            onCheckedChange={(event: boolean) => change("confirmed", event)}
+            onCheckedChange={(checked) => change("confirmed", checked === true)}
           />
           I confirm the source transfer/gamut
           {kind === "Video" ? ", matrix, transport range, chroma location and component depth" : " and RGB range"} from
           my recording/export workflow. No viewing transform or grading is baked in.
         </label>
         {interpretation.transfer && interpretation.gamut && mismatch && (
-          <Alert variant="error">
+          <Alert variant="destructive">
             <AlertDescription>
               Source interpretation must match the selected LUT camera profile ({setup.profile}).
             </AlertDescription>
@@ -439,8 +450,17 @@ export function BrowserVerification({ setup }: { setup: Setup }) {
           The file cannot prove its log profile. The result checks the declared pipeline, not sensor exposure.{" "}
           <SdrViewDescription setup={setup} /> Source excursions are preserved until the cube boundary.
         </p>
+        {missing && !busy && (
+          <p id="verification-next" className="text-sm font-medium">
+            To verify: {missing}
+          </p>
+        )}
         <div className="flex flex-wrap gap-2">
-          <Button disabled={!ready} onClick={() => void run(false)}>
+          <Button
+            disabled={!ready}
+            aria-describedby={missing ? "verification-next" : undefined}
+            onClick={() => void run(false)}
+          >
             Verify {kind === "Video" ? "selected frame" : "still"}
           </Button>
           {busy && (

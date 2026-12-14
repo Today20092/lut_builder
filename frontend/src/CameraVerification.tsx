@@ -217,7 +217,7 @@ export function CheckedImage({ result }: { result: VerifiedResult }) {
         </pre>
       </InlineDisclosure>
       {error && (
-        <Alert variant="error">
+        <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
@@ -476,7 +476,7 @@ export function CameraVerification({
               {reading ? "Reading still…" : (source?.name ?? "No camera still selected.")}
             </p>
             {fileError && (
-              <Alert variant="error">
+              <Alert variant="destructive">
                 <AlertDescription>{fileError}</AlertDescription>
               </Alert>
             )}
@@ -577,8 +577,8 @@ export function CameraVerification({
               <Checkbox
                 aria-label="Normalized camera code values"
                 checked={range === "camera-code-values"}
-                onCheckedChange={(event: boolean) => {
-                  setRange(event ? "camera-code-values" : "")
+                onCheckedChange={(checked) => {
+                  setRange(checked === true ? "camera-code-values" : "")
                   setConfirmed(false)
                 }}
               />
@@ -592,13 +592,13 @@ export function CameraVerification({
           </>
         )}
         <label className="flex items-start gap-2 text-sm">
-          <Checkbox checked={confirmed} onCheckedChange={(e: boolean) => setConfirmed(e)} />
+          <Checkbox checked={confirmed} onCheckedChange={(checked) => setConfirmed(checked === true)} />
           {video
             ? "I confirm the recording transfer/gamut, matrix, transport range, chroma location and component depth. This is camera-encoded media with no viewing transform."
             : "I confirm unchanged camera-encoded RGB, this transfer/gamut and range, with no viewing transform or additional range scaling."}
         </label>
         {mismatch && (
-          <Alert variant="error">
+          <Alert variant="destructive">
             <AlertDescription>
               Source interpretation does not match {setup.profile}. Correct the source interpretation or LUT camera
               profile.
@@ -606,7 +606,7 @@ export function CameraVerification({
           </Alert>
         )}
         {!supported && (
-          <Alert variant="error">
+          <Alert variant="destructive">
             <AlertDescription>
               Unsupported SDR view. Choose Rec.709 or SDR Rec.2020. HDR/log viewing is unavailable.
             </AlertDescription>

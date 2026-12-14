@@ -202,6 +202,9 @@ def test_local_bootstrap_and_default_lut_generation():
         ):
             with _request(url + path) as response:
                 assert expected in response.read().decode()
+        for path in ("favicon.svg", "favicon.ico", "apple-touch-icon.png"):
+            with _request(url + path) as response:
+                assert response.headers["Content-Type"].startswith("image/")
         for path in ("docs/missing/", "docs/%2e%2e/%2e%2e/web.py"):
             with pytest.raises(HTTPError) as error:
                 _request(url + path)

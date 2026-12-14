@@ -8,12 +8,16 @@ Keep the builder open in another tab while following these steps. Your camera's 
 On a first visit, choose your **Camera / log profile** and **Display color space**,
 then **Choose exposure preset**. Each preset shows its actual band arrangement
 and explains its purpose. Choose **Start editing** to customize it; no media upload
-is required. **Continue editing** skips this setup flow.
+is required. **Skip setup** skips this setup flow.
 
 Returning visitors resume their last saved setup. To start again, choose **New LUT**
-in the desktop header or **Settings → New LUT** on a phone. Cancel to return to your
-current work, or start a new LUT and use **Settings → Saved setups → Restore previous setup** if
-needed. Recovery lasts until the page is closed or another setup is loaded.
+in the desktop header, or open the **Setups and help** menu and choose **New LUT** on a phone.
+Cancel to return to your current work, or start a new LUT and use
+**Setups and help → Restore previous setup** if needed. Recovery lasts until the page is closed or another setup is loaded.
+
+The screens follow the order of the work: **Camera**, **Presets**, **Edit**, **Preview**,
+**Export**. **Next** in the header opens the following one, and you can open any screen
+at any time.
 
 ## 1. Match the recording
 
@@ -21,15 +25,13 @@ needed. Recovery lasts until the page is closed or another setup is loaded.
 Have the recording's log curve and gamut, the receiving device's supported cube size, and a known gray reference ready. Keep both the `.cube` and the editable JSON at the end.
 :::
 
-In **Configuration**, choose **Camera recording**. For example, use **Sony S-Log3 · S-Gamut3.Cine** only when your source is S-Log3 with S-Gamut3.Cine. S-Gamut3, S-Log2, and already converted Rec.709 are different inputs.
+In **Camera**, choose **Camera recording**. For example, use **Sony S-Log3 · S-Gamut3.Cine** only when your source is S-Log3 with S-Gamut3.Cine. S-Gamut3, S-Log2, and already converted Rec.709 are different inputs.
 
 Choose **Target display** to match the destination. Use Rec.709 for an SDR Rec.709 monitoring path. Rec.2020 here is an SDR diagnostic output, not an HDR conversion.
 
-Open **Output settings**. Select a cube size supported by your device: 33³ is a useful starting point if supported; 65³ samples narrow transitions more closely but produces a larger file. Keep **Full / Data** unless the receiving path specifically expects **Video / Legal** LUT output. This setting changes output, not the camera input interpretation.
-
 ## 2. Mark exposure bands
 
-Choose **Stops** under **Exposure bands**. Zero means 18% scene-linear gray; +1 is twice that light, and −1 is half. This is not a rule that every subject should be exposed at zero.
+Open **Edit** and choose **Stops** under **Exposure bands**. Zero means 18% scene-linear gray; +1 is twice that light, and −1 is half. This is not a rule that every subject should be exposed at zero.
 
 For a simple example, keep three bands and enter these values. Select each band by its number, then edit it in the panel beside the scale, or below the scale on a phone. The trash button removes the selected band after you confirm. **Add** creates another band.
 
@@ -59,7 +61,9 @@ For your first test, note whether each warning is enabled. Read [how the limits 
 
 ## 5. Generate and keep both files
 
-Choose **Download LUT** and save the `.cube` download. The filename preview shows the name the builder requests; your browser may add a duplicate-download suffix. Then choose **Export setup file** to save the editable setup. The cube is for your camera or editor; the JSON is for reopening your settings in LUT Builder.
+Open **Export**. Under **LUT output**, select a cube size supported by your device: 33³ is a useful starting point if supported; 65³ samples narrow transitions more closely but produces a larger file. Keep **Full / Data** unless the receiving path specifically expects **Video / Legal** LUT output. This setting changes output, not the camera input interpretation.
+
+Choose **Download LUT** and save the `.cube` download. The filename preview shows the name the builder requests; your browser may add a duplicate-download suffix. Then choose **Setups and help → Export setup file** to save the editable setup. The cube is for your camera or editor; the JSON is for reopening your settings in LUT Builder.
 
 ## 6. Apply it to the correct signal
 

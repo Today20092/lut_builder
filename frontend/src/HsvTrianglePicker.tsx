@@ -85,6 +85,7 @@ export function HsvTrianglePicker({ color, onChange }: { color: string; onChange
         />
         <svg
           viewBox="0 0 220 220"
+          data-drawer-no-drag
           className="relative block w-full touch-none select-none"
           role="group"
           aria-label="HSV triangle color picker"

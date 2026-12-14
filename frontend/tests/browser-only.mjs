@@ -48,8 +48,9 @@ try {
     await enterWorkspace(page)
     await page.getByLabel("Band 1 position (stops)", { exact: true }).waitFor()
     const startupMs = performance.now() - started
-    await panel("Configure")
+    await panel("Camera")
     await page.getByRole("combobox", { name: /^Camera/ }).selectOption("Panasonic V-Log")
+    await panel("Export")
     await page.getByLabel("Output filename template", { exact: true }).fill("Browser acceptance.cube")
     await panel("Bands")
     await page.getByLabel("Band 1 position (stops)", { exact: true }).fill("1.25")
@@ -113,7 +114,7 @@ try {
     await stopField.fill("1.25")
     await stopField.press("Enter")
     await panel("Setups")
-    await page.getByLabel("Preset name", { exact: true }).fill("Acceptance")
+    await page.getByLabel("Setup name", { exact: true }).fill("Acceptance")
     await activate(button("Save current setup"))
     await page.getByRole("status").filter({ hasText: "Named LUT setup saved" }).waitFor()
     await page.waitForFunction(() => {
@@ -153,7 +154,9 @@ try {
       .filter({ hasText: "Imported saved.json" })
       .waitFor()
     // Actual keyboard activation after traversing from the first control.
-    await panel("Configure")
+    await panel("Camera")
+    // The app focuses the screen title one frame after the switch; let that land first.
+    await page.locator("#workspace-screen-title:focus").waitFor()
     await page.getByRole("combobox", { name: /^Camera/ }).focus()
     await page.keyboard.press("Tab")
     assert.equal(
@@ -165,12 +168,11 @@ try {
     const timings = {}
     const heapSamples = []
     for (const size of [17, 33, 65]) {
-      await panel("Configure")
+      await panel("Export")
       await page
         .getByRole("group", { name: "Cube size", exact: true })
         .getByRole("button", { name: `${size}³`, exact: true })
         .click()
-      await panel("Export")
       const start = performance.now()
       const cube = await download("Download LUT")
       timings[size] = Math.round(performance.now() - start)

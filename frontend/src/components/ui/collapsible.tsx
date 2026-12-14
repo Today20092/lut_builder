@@ -1,42 +1,38 @@
-"use client";
+"use client"
 
-import { Collapsible as CollapsiblePrimitive } from "@base-ui/react/collapsible";
-import type React from "react";
-import { cn } from "@/lib/utils";
+import * as React from "react"
+import {
+  CollapsiblePanel as CollapsiblePanelPrimitive,
+  Collapsible as CollapsiblePrimitive,
+  CollapsibleTrigger as CollapsibleTriggerPrimitive,
+} from "@ui-sdk/react/collapsible"
+import { cn } from "cn"
 
-export function Collapsible({
+function Collapsible({
   ...props
-}: CollapsiblePrimitive.Root.Props): React.ReactElement {
-  return <CollapsiblePrimitive.Root data-slot="collapsible" {...props} />;
+}: React.ComponentProps<typeof CollapsiblePrimitive>) {
+  return <CollapsiblePrimitive {...props} />
 }
 
-export function CollapsibleTrigger({
-  className,
+function CollapsibleTrigger({
   ...props
-}: CollapsiblePrimitive.Trigger.Props): React.ReactElement {
-  return (
-    <CollapsiblePrimitive.Trigger
-      className={cn("cursor-pointer", className)}
-      data-slot="collapsible-trigger"
-      {...props}
-    />
-  );
+}: React.ComponentProps<typeof CollapsibleTriggerPrimitive>) {
+  return <CollapsibleTriggerPrimitive {...props} />
 }
 
-export function CollapsiblePanel({
+function CollapsibleContent({
   className,
   ...props
-}: CollapsiblePrimitive.Panel.Props): React.ReactElement {
+}: React.ComponentProps<typeof CollapsiblePanelPrimitive>) {
   return (
-    <CollapsiblePrimitive.Panel
+    <CollapsiblePanelPrimitive
       className={cn(
-        "h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 data-ending-style:h-0 data-starting-style:h-0",
-        className,
+        "h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none",
+        className
       )}
-      data-slot="collapsible-panel"
       {...props}
     />
-  );
+  )
 }
 
-export { CollapsiblePanel as CollapsibleContent, CollapsiblePrimitive };
+export { Collapsible, CollapsibleTrigger, CollapsibleContent }

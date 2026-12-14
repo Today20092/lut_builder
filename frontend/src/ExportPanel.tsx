@@ -8,6 +8,8 @@ import type { Setup } from "./editor"
 import { destinationFilename, exportCompatibility } from "./exportDestination"
 import { ExportHandoff } from "./ExportHandoff"
 import { BandStrip } from "./ExposurePreview"
+import { HelpLink } from "./HelpLink"
+import { OutputSettings } from "./OutputSettings"
 import type { useLutExport } from "./useLutExport"
 import type { SetupProblem } from "./useSetupPreview"
 
@@ -20,6 +22,7 @@ export function ExportPanel({
   hasPaletteDraft,
   minimum,
   maximum,
+  onOutputChange,
   onCameraSettings,
 }: {
   setup: Setup
@@ -28,9 +31,10 @@ export function ExportPanel({
   hasPaletteDraft: boolean
   minimum: number
   maximum: number
+  onOutputChange: (changes: Partial<Setup>) => void
   onCameraSettings: () => void
 }) {
-  const { browserOnly, destination, status, isGenerating, generate } = lutExport
+  const { browserOnly, destination, status, downloaded, isGenerating, generate } = lutExport
   return (
     <aside className="grid min-w-0 gap-6" aria-label="LUT output">
       <Card id="export" className="scroll-mt-6">
@@ -41,9 +45,8 @@ export function ExportPanel({
             onDestination={lutExport.setDestination}
             onCameraSettings={onCameraSettings}
           />
-          <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            Output · {setup.cube_size}³ .cube
-          </span>
+          <OutputSettings setup={setup} onChange={onOutputChange} />
+          <h3 className="mt-4 font-medium">Summary</h3>
           <output className="break-all font-mono text-sm" aria-label="Output filename preview">
             {destinationFilename(setup, destination)}
           </output>
@@ -52,7 +55,7 @@ export function ExportPanel({
             {setup.imported_lut ? ` / ${setup.imported_lut.output_transfer}` : ""}
           </p>
           <p className="text-sm">
-            {setup.legal_range ? "Legal/video range" : "Full range"} ·{" "}
+            {setup.cube_size}³ · {setup.legal_range ? "Legal/video range" : "Full range"} ·{" "}
             {setup.band_mode === "stops" ? "Exposure stops" : "IRE"} ·{" "}
             {setup.fill_mode ? "Fill zones" : setup.monochrome ? "Bands on monochrome" : "Bands on color"}
           </p>
@@ -97,12 +100,12 @@ export function ExportPanel({
           )}
           {browserOnly && (
             <p className="text-xs text-muted-foreground">
-              Generated on this device. Export JSON to back up your setup; browser storage does not sync and may be
-              cleared.
+              Generated on this device. To keep an editable backup, open Setups and help → Export setup file; browser
+              storage does not sync and may be cleared.
             </p>
           )}
           {problem && (
-            <Alert variant={problem.kind === "invalid" ? "error" : "warning"} id="export-problem">
+            <Alert variant={problem.kind === "invalid" ? "destructive" : "warning"} id="export-problem">
               <AlertTitle>
                 {problem.kind === "invalid" ? "Correct this before downloading" : "Preview unavailable"}
               </AlertTitle>
@@ -133,6 +136,11 @@ export function ExportPanel({
           <p className="min-h-5 w-full text-sm text-muted-foreground" role="status" aria-live="polite">
             {status}
           </p>
+          {downloaded && (
+            <HelpLink href={`${import.meta.env.BASE_URL}docs/save-and-apply/#apply-the-cube`}>
+              How to load it on your device
+            </HelpLink>
+          )}
         </CardFooter>
       </Card>
     </aside>
@@ -143,7 +151,7 @@ export function ExportPanel({
 export function CancelGeneration({ lutExport }: { lutExport: LutExport }) {
   if (!lutExport.browserOnly || !lutExport.isGenerating) return null
   return (
-    <Button type="button" variant="outline" onClick={lutExport.cancel}>
+    <Button type="button" variant="outline" className="workspace-cancel" onClick={lutExport.cancel}>
       <X data-icon="inline-start" aria-hidden="true" />
       Cancel generation
     </Button>

@@ -9,7 +9,7 @@ description: Keep editable backups, understand local storage, and use the cube i
 Save the **cube** for the device applying the transformation and **setup JSON** for future edits. A cube cannot be imported as an editable setup.
 :::
 
-The **Export LUT** sheet shows the profile, target, cube size, and resolved output filename. Choose **Download LUT** to download a `.cube`. While the browser worker is generating, progress appears and **Cancel** can stop the job. Correct any validation error before trying again.
+The **Export** screen shows the profile, target, cube size, and resolved output filename. Choose **Download LUT** to download a `.cube`. While the browser worker is generating, progress appears and **Cancel** can stop the job. Correct any validation error before trying again.
 
 The download uses applied band colors. A palette draft must be accepted with **Use palette** first. A separate **Download checked .cube** action in camera verification retains the exact bytes used for that check; use it when you need that identity.
 
@@ -17,7 +17,7 @@ The browser controls the download folder and may append a suffix for a repeated 
 
 ## Choose a download format
 
-In **Export LUT**, **General .cube** uses your output settings and filename for
+In **Export**, **General .cube** uses your output settings and filename for
 monitors and editing software. Check the host's cube-size and range requirements,
 and feed it the selected camera log signal before any other viewing LUT or
 display conversion. Disable the diagnostic LUT for your final image unless false
@@ -51,7 +51,7 @@ JSON does not back up your entire saved-palette library, uploaded media, or an u
 
 ## Compose an imported look
 
-In **Configuration**, choose **Import .cube LUT**. Confirm the actual camera input,
+In **Camera**, choose **Import .cube LUT**. Confirm the actual camera input,
 output primaries, output transfer and full/legal output range, then choose
 **Confirm and apply look**. For example: Panasonic V-Log / V-Gamut → Rec.709,
 gamma 2.2, full. This also selects source-camera IRE and turns monochrome off so the
@@ -83,7 +83,7 @@ before closing if restoration could not be saved.
 
 ## Session status and recovery
 
-The workspace saves your setup on this device. Open **Settings → Saved setups**
+The workspace saves your setup on this device. Open **Setups and help**
 to see its save status and **Restore previous setup** after a setup
 replacement. This recovery lasts for the current page session and is separate
 from band-edit undo. Camera media must be selected again after reopening.
@@ -101,9 +101,9 @@ controls.
 | Exported JSON | Complete applied LUT settings | A file you save and can transfer |
 | Exported cube | Sampled transformation for a compatible host | A file; not an editable setup |
 
-Under **Save and reuse palettes**, choose a saved palette to load its draft. **Palette name** names it; **Save new palette** creates a library entry, **Replace saved palette** overwrites the selected entry with the draft, **Rename saved palette** changes its name, and **Delete saved palette** removes it. Saving a draft does not apply it to bands. Names must be valid and distinct; the library is limited to 100 palettes.
+Under **Save and reuse palettes**, choose a saved palette to load its draft. **Palette name** names it; **Save new palette** creates a library entry, **Replace saved palette** overwrites the selected entry with the draft, **Rename saved palette** changes its name, and **Delete saved palette** removes it after you confirm. Saving a draft does not apply it to bands. Names must be valid and distinct; the library is limited to 100 palettes.
 
-In the browser app, enter a **Preset name** and choose **Save current setup**. Select a **Saved setup**, then **Load setup** to use it, or **Delete setup** to remove it. Pay attention to any replacement or load confirmation shown. Named setups and named palettes are independent.
+In the browser app, enter a **Setup name** and choose **Save current setup**. Select a **Saved setup**, then **Load setup** to use it, or **Delete setup** to remove it. Pay attention to any replacement or load confirmation shown. Named setups and named palettes are independent.
 
 Browser storage is tied to the browser, profile, and site address. The hosted app and `http://127.0.0.1:8765/` have different libraries. Private browsing, blocked storage, clearing site data, or browser cleanup can remove or prevent saves. Export JSON before closing or clearing storage; saving is not cloud synchronization.
 

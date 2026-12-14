@@ -5,8 +5,10 @@ import test, { after, afterEach, beforeEach } from "node:test"
 import { pathToFileURL } from "node:url"
 import { build, stop } from "esbuild"
 import { JSDOM } from "jsdom"
+import { exposeDomClasses } from "./dom-globals.mjs"
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" })
+exposeDomClasses(dom.window)
 for (const key of ["document", "Element", "HTMLElement", "Node", "MutationObserver", "getComputedStyle", "Image"])
   globalThis[key] = dom.window[key]
 globalThis.window = dom.window
@@ -32,7 +34,7 @@ after(() => dom.window.close())
 const bundle = await build({
   bundle: true,
   define: { "import.meta.env.BASE_URL": '"/"' },
-  external: ["@base-ui/react/*", "lucide-react", "react", "react/jsx-runtime", "react-dom", "react-dom/client"],
+  external: ["@ui-sdk/react/*", "lucide-react", "react", "react/jsx-runtime", "react-dom", "react-dom/client"],
   format: "esm",
   jsx: "automatic",
   loader: { ".jpg": "dataurl", ".png": "dataurl" },
@@ -242,11 +244,43 @@ test("choosing a band from another section leaves focus on the graph for the arr
   await render(React.createElement(App))
   const handle = container.querySelector('[data-band-center="0"]')
   await until(() => !handle.matches(":disabled"), "the workspace is ready")
-  await click([...container.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent === "Settings"))
+  await click([...container.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent === "Camera"))
   await until(() => document.activeElement.id === "workspace-screen-title", "opening a section focuses its heading")
   await act(() => handle.focus())
   await click(handle)
   await wait(50)
   assert.equal(container.querySelector(".workspace").dataset.section, "bands")
   assert.ok(document.activeElement === handle, "the band keeps focus")
+})
+
+test("the screens follow the order a LUT is made in and Next walks through them", async () => {
+  await render(React.createElement(App))
+  const next = () => container.querySelector(".workspace-next")
+  await until(() => next() && !next().disabled, "the workspace is ready")
+  const tabs = [...container.querySelectorAll('[role="tab"]')]
+  const order = tabs.map((tab) => tab.textContent)
+  assert.deepEqual(order, ["Camera", "Presets", "Edit", "Preview", "Export"])
+  await click(tabs[0])
+  for (const name of order.slice(1)) {
+    assert.equal(next().textContent, `Next: ${name}`)
+    await click(next())
+    assert.equal(container.querySelector('[role="tab"][aria-selected="true"]').textContent, name)
+    await until(() => document.activeElement.id === "workspace-screen-title", `${name} announces its heading`)
+  }
+  assert.equal(next(), null, "Export is the last step")
+})
+
+test("New LUT from Setups and help returns focus to its button when cancelled", async () => {
+  await render(React.createElement(App))
+  const menu = container.querySelector('[aria-label="Setups and help"]')
+  await until(() => !container.querySelector(".workspace-next").disabled, "the workspace is ready")
+  menu.focus()
+  await click(menu)
+  const actions = container.querySelector('[aria-label="Workspace actions"]')
+  await click([...actions.querySelectorAll("button")].find((item) => item.textContent === "New LUT"))
+  const cancel = () => container.querySelector(".new-lut-header button")
+  await until(cancel, "the start screen opens")
+  assert.equal(actions.closest("dialog").open, false)
+  await click(cancel())
+  await until(() => document.activeElement === menu, "focus returns to the menu button")
 })

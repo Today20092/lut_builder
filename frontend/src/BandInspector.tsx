@@ -1,7 +1,7 @@
 import { useState, type PointerEvent, type ReactNode, type Ref } from "react"
 import { ChevronDown, Plus, Trash2, Undo2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Empty, EmptyDescription } from "@/components/ui/empty"
 import { Field, FieldGroup, FieldTitle } from "@/components/ui/field"
 import { Slider } from "@/components/ui/slider"
@@ -118,7 +118,7 @@ export function BandInspector({
         ))}
       </div>
       {band && (
-        <CollapsiblePanel keepMounted className="band-inspector-panel">
+        <CollapsibleContent keepMounted className="band-inspector-panel">
           {/* The key discards unfinished text when another band is selected. */}
           <FieldGroup key={bandId(band)} className="band-fields">
             <Field className="band-field">
@@ -198,7 +198,7 @@ export function BandInspector({
               </Field>
             )}
           </FieldGroup>
-        </CollapsiblePanel>
+        </CollapsibleContent>
       )}
       {status}
     </Collapsible>
@@ -244,8 +244,8 @@ function BandSlider({
         min={min}
         max={max}
         step={step}
-        value={Math.max(min, Math.min(max, value))}
-        onValueChange={(next) => onChange(Number((Array.isArray(next) ? next[0] : next).toFixed(6)))}
+        value={[Math.max(min, Math.min(max, value))]}
+        onValueChange={([next]) => onChange(Number(next.toFixed(6)))}
       />
     </div>
   )

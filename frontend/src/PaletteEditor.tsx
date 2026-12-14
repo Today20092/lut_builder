@@ -121,6 +121,7 @@ export function PaletteEditor({
       : { palettes: [], message: loadedPalettes.failure.message },
   )
   const [selected, setSelected] = useState("")
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [name, setName] = useState("")
   const [applied, setApplied] = useState<{ draft: string; colors: string } | null>(null)
   const valid = validDraft(draft)
@@ -363,34 +364,34 @@ export function PaletteEditor({
               zones use the end colors.
             </p>
           )}
-          <ul className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-7" aria-label="Exposure palette legend">
-            {[
-              "Deep shadows",
-              "Shadows",
-              "Below reference",
-              "Reference",
-              "Above reference",
-              "Highlights",
-              "Very high",
-            ].map((label, index) => (
-              <li
-                key={label}
-                className="grid grid-cols-[2rem_4.5rem_1fr] items-center gap-2 sm:grid-cols-1 sm:content-start sm:items-start sm:gap-1"
-              >
-                <span
-                  aria-hidden="true"
-                  className="h-4 rounded border"
-                  style={{ backgroundColor: ramp[Math.round((index / 6) * 64)] }}
-                />
-                <span className="font-medium text-foreground">
-                  {setup.band_mode === "stops" && index > 3 ? "+" : ""}
-                  {Number(exposurePaletteScale(setup)[index].toFixed(1))}{" "}
-                  {setup.band_mode === "stops" ? "stops" : "IRE"}
-                </span>
-                <span>{label}</span>
-              </li>
-            ))}
-          </ul>
+          {/* These are the draft's colors, so they show only while the draft is what the user is working on. */}
+          {(audition || !pending || method === "gradient") && (
+            <ul className="mt-2 grid grid-cols-1 gap-3" aria-label="Exposure palette legend">
+              {[
+                "Deep shadows",
+                "Shadows",
+                "Below reference",
+                "Reference",
+                "Above reference",
+                "Highlights",
+                "Very high",
+              ].map((label, index) => (
+                <li key={label} className="grid grid-cols-[2rem_4.5rem_1fr] items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="h-4 rounded border"
+                    style={{ backgroundColor: ramp[Math.round((index / 6) * 64)] }}
+                  />
+                  <span className="font-medium text-foreground">
+                    {setup.band_mode === "stops" && index > 3 ? "+" : ""}
+                    {Number(exposurePaletteScale(setup)[index].toFixed(1))}{" "}
+                    {setup.band_mode === "stops" ? "stops" : "IRE"}
+                  </span>
+                  <span>{label}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       ) : (
         <p className="text-xs text-muted-foreground">
@@ -493,8 +494,8 @@ export function PaletteEditor({
                   aria-describedby="palette-intensity-help"
                   min={0}
                   max={200}
-                  value={draft.intensity}
-                  onValueChange={(value) => setDraft({ ...draft, intensity: value as number })}
+                  value={[draft.intensity]}
+                  onValueChange={([intensity]) => setDraft({ ...draft, intensity })}
                 />
                 <BandNumberInput
                   className={`${fieldClass} touch-adjustment`}
@@ -525,13 +526,13 @@ export function PaletteEditor({
         </>
       )}
       {!valid && (
-        <Alert variant="error">
+        <Alert variant="destructive">
           <AlertDescription>Correct the invalid anchor color before applying or saving.</AlertDescription>
         </Alert>
       )}
       <p role="status" className="text-sm">
         {audition
-          ? "Draft · review your bands above."
+          ? "Draft · review it beside the exposure scale."
           : !pending
             ? "Palette applied to bands."
             : "Current band colors are kept."}
@@ -579,6 +580,7 @@ export function PaletteEditor({
             value={selected}
             onChange={(event) => {
               setSelected(event.target.value)
+              setConfirmingDelete(false)
               const saved = library.palettes.find((item) => item.name === event.target.value)
               if (saved) {
                 setDraft(
@@ -632,13 +634,33 @@ export function PaletteEditor({
               <Pencil data-icon="inline-start" aria-hidden="true" />
               Rename saved palette
             </Button>
-            <Button type="button" variant="ghost" disabled={!selected} onClick={() => save("delete")}>
+            <Button
+              type="button"
+              variant={confirmingDelete ? "destructive" : "ghost"}
+              disabled={!selected}
+              onClick={() => {
+                if (confirmingDelete) save("delete")
+                setConfirmingDelete(!confirmingDelete)
+              }}
+            >
               <Trash2 data-icon="inline-start" aria-hidden="true" />
-              Delete saved palette
+              {confirmingDelete ? "Confirm delete palette" : "Delete saved palette"}
             </Button>
+            {confirmingDelete && (
+              <Button type="button" variant="outline" onClick={() => setConfirmingDelete(false)}>
+                <X data-icon="inline-start" aria-hidden="true" />
+                Keep palette
+              </Button>
+            )}
           </div>
+          {confirmingDelete && (
+            <p role="alert" className="text-sm">
+              Delete “{selected}” from this browser? This cannot be undone. Your band colors stay as they are.
+            </p>
+          )}
           <p className="text-xs text-muted-foreground">
-            Saving stores this draft, not the bands. Export JSON keeps applied band colors with your setup.
+            Saving stores this draft, not the bands. To keep the applied band colors, save or export your setup in
+            Setups and help.
           </p>
         </div>
       </WorkspaceTask>
