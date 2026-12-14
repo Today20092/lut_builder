@@ -20,7 +20,7 @@
     "ui:shots": "node scripts/ui-shots.mjs",
     "test:ui:report": "playwright show-report",
     "typecheck:ui": "tsc -p tsconfig.ui.json",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc -b",
     "typecheck:strict-index": "tsc -p tsconfig.strict-index.json",
     "preview": "vite preview"
   },

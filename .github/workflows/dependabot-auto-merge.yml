@@ -39,8 +39,17 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-          # Let the PR's check runs register before watching them.
-          sleep 30
+          # GitHub creates the required check only after the jobs it needs finish, and
+          # until then gh exits 1. Wait for that case alone; the job timeout bounds it.
+          # 0 is passed and 8 is pending; anything else is a failed check or a gh error.
+          while :; do
+            code=0
+            checks=$(gh pr checks "$PR" --required 2>&1) || code=$?
+            echo "$checks"
+            case "$code" in 0 | 8) break ;; esac
+            grep -qE '^no (required )?checks reported' <<< "$checks" || exit "$code"
+            sleep 30
+          done
           gh pr checks "$PR" --required --watch --fail-fast --interval 60
           gh pr merge "$PR" --merge
           gh workflow run deploy-pages.yml --ref main

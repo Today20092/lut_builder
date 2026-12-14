@@ -33,8 +33,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: Test check selection and release gate
-        run: node --test .github/scripts/select-checks.test.mjs
+      - name: Test check selection, release gate and Dependabot merging
+        run: node --test .github/scripts/*.test.mjs
       - name: Select affected checks
         id: checks
         run: node .github/scripts/select-checks.mjs
@@ -68,8 +68,20 @@ jobs:
         if: needs.select.outputs.frontend == 'true'
       - run: pnpm typecheck:strict-index
         if: needs.select.outputs.frontend == 'true'
+      - run: pnpm typecheck:ui
+        if: needs.select.outputs.frontend == 'true'
       - run: pnpm test
         if: needs.select.outputs.frontend == 'true'
+      # Builds outside the checkout, so the Pages build below starts from a clean tree.
+      # Dependabot cannot rebuild the assets, so its PRs and the main runs after them are exempt.
+      - name: Check that the committed workspace matches its source
+        if: needs.select.outputs.frontend == 'true' && github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+        run: |
+          pnpm exec vite build --outDir "$RUNNER_TEMP/workspace" --emptyOutDir
+          if ! diff -rq "$RUNNER_TEMP/workspace" ../src/lut_builder/static --exclude docs; then
+            echo "::error::src/lut_builder/static is out of date. Run 'pnpm build' in frontend/ and commit the result."
+            exit 1
+          fi
       - run: pnpm build
         env:
           LUT_BUILDER_PAGES: "true"

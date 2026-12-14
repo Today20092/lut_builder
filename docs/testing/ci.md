@@ -48,6 +48,18 @@ selector, missing history, malformed output, cancelled job or skipped selected
 job fails the aggregate gate. An intentional skip is not presented as a test
 pass. The selector's own tests always run, including on documentation-only PRs.
 
+### Committed workspace assets
+
+When the frontend checks run on a PR, CI builds the workspace in its default mode
+outside the checkout and fails if the result differs from the committed
+`src/lut_builder/static/` (`docs/` excluded). Run `pnpm build` in `frontend/` and
+commit the result to fix it. Windows and Linux builds of one source were
+byte-identical on 2026-12-14, with LF and CRLF checkouts alike.
+
+Dependabot PRs are exempt because Dependabot cannot rebuild the assets, and so are
+`main` pushes and manual runs, which deploy their own fresh build. The next frontend
+PR after a dependency update therefore includes the rebuilt assets.
+
 ## Releases and manual runs
 
 Every `main` push and manual Pages run selects the complete suite. Deployment
@@ -70,8 +82,10 @@ and screenshot review.
 Run the selection/gate tests without installing project dependencies:
 
 ```sh
-node --test .github/scripts/select-checks.test.mjs
+node --test .github/scripts/*.test.mjs
 ```
+
+This also runs the Dependabot merge step against a fake `gh`.
 
 The implementation lives in
 [select-checks.mjs](../../.github/scripts/select-checks.mjs) and
