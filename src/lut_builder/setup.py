@@ -10,6 +10,9 @@ from .imported_lut import validate_imported_lut
 
 CUBE_SIZES = {17, 33, 65}
 HEX_COLOR = re.compile(r"#[0-9a-fA-F]{6}$")
+# Slack, in IRE or stops, so a grid node on a band edge counts as on it despite float
+# rounding. Far below the spacing of grid nodes; same as frontend/src/lutEngine.ts.
+EDGE_TOLERANCE = 1e-7
 
 
 @dataclass
@@ -169,12 +172,12 @@ def map_exposure(
     if setup.fill_mode and setup.bands:
         bands = sorted(setup.bands, key=lambda band: band["stop"])
         boundaries = np.array([band["stop"] for band in bands[:-1]])
-        zones = np.searchsorted(boundaries, values, side="right")
+        zones = np.searchsorted(boundaries - EDGE_TOLERANCE, values, side="right")
         for index, band in enumerate(bands):
             colors[zones == index] = band["color"]
     else:
         for band in setup.bands:
-            width = band["width"] + width_buffer
+            width = band["width"] + width_buffer + EDGE_TOLERANCE
             mask = (values >= band["stop"] - width) & (values <= band["stop"] + width)
             colors[mask] = band["color"]
 

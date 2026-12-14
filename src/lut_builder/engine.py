@@ -14,7 +14,7 @@ from .data import (
     hex_to_rgb,
 )
 from .imported_lut import overlay_in_output, parse_cube
-from .setup import LutSetup
+from .setup import EDGE_TOLERANCE, LutSetup
 
 
 def _format_cube(
@@ -61,11 +61,11 @@ def _overlay_indices(
         band_indices = np.array(
             [index_of(band["color"]) for band in bands], dtype=np.int16
         )
-        zones = np.searchsorted(boundaries, values, side="right")
+        zones = np.searchsorted(boundaries - EDGE_TOLERANCE, values, side="right")
         indices[:] = band_indices[zones]
     else:
         for band in setup.bands:
-            width = band["width"]
+            width = band["width"] + EDGE_TOLERANCE
             mask = (values >= band["stop"] - width) & (values <= band["stop"] + width)
             indices[mask] = index_of(band["color"])
 

@@ -156,6 +156,12 @@ function formatRow(r: number, g: number, b: number): string {
   return `${Math.fround(r).toFixed(7)} ${Math.fround(g).toFixed(7)} ${Math.fround(b).toFixed(7)}`
 }
 
+/**
+ * Slack, in IRE or stops, so a grid node on a band edge counts as on it despite float
+ * rounding. Far below the spacing of grid nodes; same as src/lut_builder/setup.py.
+ */
+export const EDGE_TOLERANCE = 1e-7
+
 function overlayFor(
   value: number,
   fillMode: boolean,
@@ -167,11 +173,12 @@ function overlayFor(
   let color: string | null = null
   if (fillMode && bands.length) {
     let zone = 0
-    while (zone < bands.length - 1 && value >= (bands[zone]?.stop ?? Infinity)) zone += 1
+    while (zone < bands.length - 1 && value >= (bands[zone]?.stop ?? Infinity) - EDGE_TOLERANCE) zone += 1
     color = bands[zone]?.color ?? null
   } else {
     for (const band of bands) {
-      if (value >= band.stop - band.width && value <= band.stop + band.width) color = band.color
+      const width = band.width + EDGE_TOLERANCE
+      if (value >= band.stop - width && value <= band.stop + width) color = band.color
     }
   }
   if (low && setup.low_signal_warning) color = setup.low_signal_hex

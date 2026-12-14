@@ -42,6 +42,24 @@ for (const reference of Object.values(fixture.behavior)) {
   setups.push({ ...setups[0], ...reference.setup })
 }
 
+// Band edges and fill boundaries that land exactly on grey nodes of the 33 grid.
+for (const { profile } of setups.slice(0, Object.keys(fixture.cases).length).filter((s) => s.target === "Rec.709")) {
+  const edges = { ...setups[0], profile, cube_size: 33, band_mode: "ire", ire_basis: "camera" }
+  const colors = ["#0000ff", "#00ff00", "#ffff00", "#ff00ff", "#00ffff", "#ff8000", "#8000ff", "#ff0000"]
+  setups.push({
+    ...edges,
+    fill_mode: true,
+    bands: colors.map((color, index) => ({ stop: (index + 1) * 12.5, width: 0, color })),
+  })
+  // Two sets with gaps, so every edge borders an unpainted zone.
+  for (const first of [6.25, 12.5])
+    setups.push({
+      ...edges,
+      bands: colors.slice(0, 7).map((color, index) => ({ stop: first + index * 12.5, width: 3.125, color })),
+    })
+}
+setups.push({ ...setups[0], cube_size: 65 })
+
 function cubeRows(cube) {
   const lines = cube.trimEnd().split("\n")
   const sizeLine = lines.findIndex((line) => line.startsWith("LUT_3D_SIZE "))
@@ -57,7 +75,7 @@ test("every browser LUT node matches Python across cameras, targets, and diagnos
     cwd: repoRoot,
     input: JSON.stringify(setups),
     encoding: "utf8",
-    maxBuffer: 16 * 1024 * 1024,
+    maxBuffer: 128 * 1024 * 1024,
   })
   assert.equal(python.status, 0, `Python LUT reference generation failed:\n${python.stderr}`)
   const references = JSON.parse(python.stdout)

@@ -140,6 +140,51 @@ def test_fill_uses_stops_as_color_boundaries():
     ]
 
 
+def test_band_edges_are_inclusive_despite_rounding():
+    edges = np.array([49.999999995, 50.00000000000001, 49.999, 50.001])
+    fill = LutSetup(
+        "Sony S-Log3",
+        "Rec.709",
+        bands=[
+            {"stop": 50, "color": "#000000"},
+            {"stop": 100, "color": "#ffffff"},
+        ],
+        fill_mode=True,
+        band_mode="ire",
+    )
+    above = LutSetup(
+        "Sony S-Log3",
+        "Rec.709",
+        bands=[{"stop": 60, "color": "#ff0000", "width": 10}],
+        band_mode="ire",
+    )
+    below = LutSetup(
+        "Sony S-Log3",
+        "Rec.709",
+        bands=[{"stop": 40, "color": "#ff0000", "width": 10}],
+        band_mode="ire",
+    )
+
+    assert map_exposure(edges, fill).tolist() == [
+        "#ffffff",
+        "#ffffff",
+        "#000000",
+        "#ffffff",
+    ]
+    assert map_exposure(edges, above).tolist() == [
+        "#ff0000",
+        "#ff0000",
+        None,
+        "#ff0000",
+    ]
+    assert map_exposure(edges, below).tolist() == [
+        "#ff0000",
+        "#ff0000",
+        "#ff0000",
+        None,
+    ]
+
+
 def test_preview_labels_ire_values_as_ire():
     from lut_builder.cli import console, print_exposure_preview
 
