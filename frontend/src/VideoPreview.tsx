@@ -3,14 +3,14 @@ import { Check, ChevronLeft, ChevronRight, Expand, ImageIcon, ImagePlus, VideoIc
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { NumberField, NumberFieldGroup, NumberFieldInput } from "@/components/ui/number-field"
+import { NumberInput } from "@/components/ui/number-input"
 import { Slider } from "@/components/ui/slider"
 import referenceImage from "@/assets/lut-preview-reference.jpg"
 import { BrowserVerification } from "./BrowserVerification"
 import { CameraVerification, type SourceInterpretations } from "./CameraVerification"
 import { overlayForExposure } from "./demonstration"
 import type { Setup } from "./editor"
-import { isTypingTarget } from "./keyboard"
+import { isInDialog, isTypingTarget } from "./keyboard"
 import { PreviewDialog } from "./PreviewDialog"
 import { usePreviewMedia } from "./previewMedia"
 import { RadioChoice, RadioChoices } from "./RadioChoices"
@@ -136,8 +136,8 @@ export function LutImagePreview({
               aria-label="Viewing opacity"
               min={0}
               max={100}
-              value={opacity}
-              onValueChange={(value) => setOpacity(value as number)}
+              value={[opacity]}
+              onValueChange={([value]) => setOpacity(value)}
             />
           </label>
           <p className="text-xs text-muted-foreground">Opacity changes this view only, never the exported LUT.</p>
@@ -217,17 +217,14 @@ export function LutImagePreview({
         <div className="grid gap-3 rounded-md border p-3">
           <label className="grid gap-2 text-sm">
             Requested relative time in seconds
-            <NumberField
+            <NumberInput
               min={0}
               step={0.001}
               value={videoTime === "" ? null : Number(videoTime)}
               onValueChange={(value) => setVideoTime(value === null ? "" : String(value))}
               disabled={!!videoBusy}
-            >
-              <NumberFieldGroup>
-                <NumberFieldInput className="w-full min-w-0" />
-              </NumberFieldGroup>
-            </NumberField>
+              className="w-full min-w-0"
+            />
           </label>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -319,7 +316,7 @@ export function LutImagePreview({
         </div>
       )}
       {imageError && (
-        <Alert variant="error">
+        <Alert variant="destructive">
           <AlertDescription>{imageError}</AlertDescription>
         </Alert>
       )}
@@ -344,7 +341,7 @@ export function LutImagePreview({
           event.metaKey
         )
           return
-        if (camera && event.target instanceof Element && event.target.closest("dialog")) return
+        if (camera && isInDialog(event.target)) return
         if (!camera && !expanded && event.key.toLowerCase() === "f") {
           event.preventDefault()
           expandRef.current?.click()

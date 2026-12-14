@@ -1,6 +1,6 @@
 import { ExternalLink } from "./HelpLink"
 import { Children, isValidElement, useState, type ReactNode } from "react"
-import { Tabs, TabsPanel, TabsPrimitive, TabsTab } from "@/components/ui/tabs"
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs"
 import {
   BookOpen,
   Download,
@@ -141,18 +141,19 @@ export function WorkspaceShell({
       <Tabs
         value={destination}
         onValueChange={(value) => open(value as typeof destination)}
+        activation="manual"
         className="workspace-body"
         render={<main />}
       >
         <nav className="workspace-navigation" aria-label="Workbench sections">
-          <TabsPrimitive.List className="workspace-tabs" activateOnFocus={false} aria-label="Editing sections">
+          <TabsList className="workspace-tabs" aria-label="Editing sections">
             {destinations.map(({ value, label, icon: Icon }) => (
               <TabsTab key={value} value={value} disabled={busy} className="workspace-tab">
                 <Icon aria-hidden="true" />
                 <span>{label}</span>
               </TabsTab>
             ))}
-          </TabsPrimitive.List>
+          </TabsList>
         </nav>
         <div className="workspace-canvas">
           <div className="workspace-lead">
@@ -206,7 +207,8 @@ export function WorkspaceShell({
           <div id="workspace-panel-content" className="workspace-panel-content">
             {!mobile && feedback}
             {destinations.map(({ value }) => (
-              <TabsPanel key={value} value={value} keepMounted tabIndex={0}>
+              // UI SDK beta.25 can leave a panel inert after a fast switch, so React sets it from the open tab.
+              <TabsPanel key={value} value={value} keepMounted tabIndex={0} inert={value !== destination}>
                 <fieldset disabled={busy} inert={busy} className="@container workspace-fields">
                   {value === "media" && (
                     <div className="workspace-illustration">{illustration(section === "media")}</div>

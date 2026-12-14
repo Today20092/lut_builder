@@ -494,8 +494,8 @@ export function PaletteEditor({
                   aria-describedby="palette-intensity-help"
                   min={0}
                   max={200}
-                  value={draft.intensity}
-                  onValueChange={(value) => setDraft({ ...draft, intensity: value as number })}
+                  value={[draft.intensity]}
+                  onValueChange={([intensity]) => setDraft({ ...draft, intensity })}
                 />
                 <BandNumberInput
                   className={`${fieldClass} touch-adjustment`}
@@ -526,7 +526,7 @@ export function PaletteEditor({
         </>
       )}
       {!valid && (
-        <Alert variant="error">
+        <Alert variant="destructive">
           <AlertDescription>Correct the invalid anchor color before applying or saving.</AlertDescription>
         </Alert>
       )}

@@ -5,8 +5,10 @@ import test, { after } from "node:test"
 import { pathToFileURL } from "node:url"
 import { build, stop } from "esbuild"
 import { JSDOM } from "jsdom"
+import { exposeDomClasses } from "./dom-globals.mjs"
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" })
+exposeDomClasses(dom.window)
 globalThis.requestAnimationFrame ??= (callback) => setTimeout(callback, 0)
 globalThis.cancelAnimationFrame ??= clearTimeout
 for (const key of ["window", "document", "Element", "HTMLElement", "Node", "FileReader"])
@@ -25,7 +27,7 @@ after(() => dom.window.close())
 
 const bundle = await build({
   bundle: true,
-  external: ["@base-ui/react/*", "lucide-react", "react", "react/jsx-runtime", "react-dom", "react-dom/client"],
+  external: ["@ui-sdk/react/*", "lucide-react", "react", "react/jsx-runtime", "react-dom", "react-dom/client"],
   format: "esm",
   jsx: "automatic",
   platform: "node",

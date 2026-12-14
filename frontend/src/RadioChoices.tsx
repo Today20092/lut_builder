@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from "react"
-import { Radio, RadioGroup } from "@/components/ui/radio-group"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { cn } from "@/lib/utils"
 
 /** Exclusive choices named by a child `<legend>`. */
@@ -42,7 +42,7 @@ export function RadioChoice({
         className,
       )}
     >
-      <Radio value={value} disabled={disabled} />
+      <RadioGroupItem value={value} disabled={disabled} />
       {children}
     </label>
   )

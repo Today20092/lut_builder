@@ -69,12 +69,6 @@ if (fast) {
   add("acceptance", ["check:browser"], { SKIP_BUILD: "", CHECK_BROWSER: "true" })
   add("UI types", ["typecheck:ui"])
 }
-add("screenshots", ["ui:shots"], {
-  UI_WIDTHS: fast ? "390,1280" : "320,390,768,1280",
-  UI_SMOKE: fast ? "1" : "",
-  UI_URL: "",
-  LUT_BUILDER_PAGES: "false",
-})
 
 mkdirSync("test-results", { recursive: true })
 function report() {

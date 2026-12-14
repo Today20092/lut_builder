@@ -5,8 +5,10 @@ import test, { after, afterEach, beforeEach } from "node:test"
 import { pathToFileURL } from "node:url"
 import { build, stop } from "esbuild"
 import { JSDOM } from "jsdom"
+import { exposeDomClasses } from "./dom-globals.mjs"
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" })
+exposeDomClasses(dom.window)
 for (const key of ["document", "Element", "HTMLElement", "Node", "MutationObserver", "getComputedStyle", "Image"])
   globalThis[key] = dom.window[key]
 globalThis.window = dom.window
@@ -32,7 +34,7 @@ after(() => dom.window.close())
 const bundle = await build({
   bundle: true,
   define: { "import.meta.env.BASE_URL": '"/"' },
-  external: ["@base-ui/react/*", "lucide-react", "react", "react/jsx-runtime", "react-dom", "react-dom/client"],
+  external: ["@ui-sdk/react/*", "lucide-react", "react", "react/jsx-runtime", "react-dom", "react-dom/client"],
   format: "esm",
   jsx: "automatic",
   loader: { ".jpg": "dataurl", ".png": "dataurl" },

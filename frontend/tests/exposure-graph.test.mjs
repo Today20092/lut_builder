@@ -6,12 +6,14 @@ import { pathToFileURL } from "node:url"
 
 import { build, stop } from "esbuild"
 import { JSDOM } from "jsdom"
+import { exposeDomClasses } from "./dom-globals.mjs"
 import { hsvTrianglePoint } from "../src/hsvTriangle.ts"
 import { applyExposurePreset } from "../src/editor.ts"
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>", {
   url: "http://localhost/",
 })
+exposeDomClasses(dom.window)
 globalThis.window = dom.window
 globalThis.MutationObserver = dom.window.MutationObserver
 window.Element.prototype.getAnimations ??= () => []
@@ -47,7 +49,7 @@ dom.window.HTMLElement.prototype.releasePointerCapture = function () {
 const bundle = await build({
   bundle: true,
   define: { "import.meta.env.BASE_URL": '"/"' },
-  external: ["@base-ui/react/*", "lucide-react", "react", "react/jsx-runtime", "react-dom", "react-dom/client"],
+  external: ["@ui-sdk/react/*", "lucide-react", "react", "react/jsx-runtime", "react-dom", "react-dom/client"],
   format: "esm",
   jsx: "automatic",
   loader: { ".jpg": "dataurl", ".png": "dataurl" },
@@ -169,7 +171,7 @@ test("demonstration compares pixels, preserves setup, replaces images, and keeps
     assert.match(container.textContent, /graded image cannot verify original camera exposure/)
     assert.deepEqual(Array.from(rendered.slice(0, 4)), [128, 128, 128, 255])
     assert.deepEqual(Array.from(rendered.slice(480 * 4, 481 * 4)), [255, 0, 0, 255])
-    const choice = (value) => container.querySelector(`input[value='${value}']`)
+    const choice = (value) => container.querySelector(`[role='radio']:has(+ input[value='${value}'])`)
     await act(() => choice("Original").click())
     await draw()
     assert.deepEqual(rendered, original)
@@ -189,7 +191,7 @@ test("demonstration compares pixels, preserves setup, replaces images, and keeps
     assert.equal(document.querySelector("[role='dialog'] input[value='Band colors']").checked, true)
     await click("Close preview")
     assert.equal(document.activeElement, trigger)
-    assert.equal(choice("Band colors").checked, true)
+    assert.equal(choice("Band colors").getAttribute("aria-checked"), "true")
     const upload = async (file) => {
       const input = container.querySelector("input[type=file]")
       Object.defineProperty(input, "files", { configurable: true, value: [file] })
@@ -387,7 +389,7 @@ test("camera video selection confirms decoding, verifies, invalidates and reject
       })
     }
   }
-  const confirm = () => act(() => container.querySelector("input[type=checkbox]").click())
+  const confirm = () => act(() => container.querySelector("[role=checkbox]").click())
   const finish = (job) =>
     act(() =>
       job.resolve({
@@ -1190,9 +1192,9 @@ test("custom palettes draft, persist, reload, and reach generation without chang
     await click(button("Reset adjustments"))
     assert.equal(field("Color intensity").value, "100")
     assert.equal(ramp(), vividRamp)
-    await click(container.querySelector("input[value='ascending']"))
+    await click(container.querySelector("[role='radio']:has(+ input[value='ascending'])"))
     assert.notEqual(ramp(), vividRamp)
-    await click(container.querySelector("input[value='custom']"))
+    await click(container.querySelector("[role='radio']:has(+ input[value='custom'])"))
     assert.equal(container.querySelectorAll("[aria-label^='Color stop ']").length, 2)
     assert.equal(field("Remove selected color").disabled, true)
     await type(field("Selected color hex"), "#000000")
@@ -1255,6 +1257,7 @@ test("custom palettes draft, persist, reload, and reach generation without chang
     assert.match(container.textContent, /Palette applied to bands/)
     await click(field("Open Band 1 color picker"))
     await type(document.querySelector("[aria-label='Band 1 color hex color']"), "#123456")
+    await click([...document.querySelectorAll("button")].find((item) => item.textContent === "Done"))
     assert.equal((await generate()).bands[0].color, "#123456")
     assert.match(container.textContent, /Applying will replace manual overrides/)
     await click(button("Preview gradient"))
@@ -1321,7 +1324,7 @@ test("custom palettes draft, persist, reload, and reach generation without chang
     assert.equal(field("Reuse saved palette").options.length, 1)
     assert.deepEqual((await generate()).bands, reused.bands)
     for (const mode of ["ire", "fill"]) {
-      await click(container.querySelector(`input[name="band-mode"][value="${mode}"]`))
+      await click(container.querySelector(`[role="radio"]:has(+ input[name="band-mode"][value="${mode}"])`))
       const before = await generate()
       await click(button("Preview gradient"))
       await click(button("Use palette"))
@@ -1556,9 +1559,9 @@ test("band editing preserves valid generation data, selection, and one-step reco
     )
     assert.equal(field("Band 2 position (stops)").value, "9.75")
     assert.match(container.textContent, /Sony S-Log3 · S-Gamut3.Cine/)
-    const modeRadio = container.querySelector('input[name="band-mode"][value="ire"]')
+    const modeRadio = container.querySelector('[role="radio"]:has(+ input[name="band-mode"][value="ire"])')
     await click(modeRadio)
-    assert.equal(modeRadio.checked, true)
+    assert.equal(modeRadio.getAttribute("aria-checked"), "true")
     await click(field("Select band 1"))
     await type(field("Band 1 position (IRE)"), "101")
     await key(field("Band 1 position (IRE)"), "Enter")
@@ -1814,7 +1817,7 @@ test("browser-only app generates and downloads through a local worker without ba
     if (continueEditing) await act(() => continueEditing.click())
     assert.ok(container.querySelector('[aria-label="Browser camera verification"]'))
     assert.ok(container.querySelector('[role="tablist"][aria-label="Editing sections"]'))
-    assert.equal(container.querySelector('[role="tab"][data-active]').textContent, "Edit")
+    assert.equal(container.querySelector('[role="tab"][data-selected]').textContent, "Edit")
     const configurationTab = [...container.querySelectorAll('[role="tab"]')].find(
       (tab) => tab.textContent === "Settings",
     )
@@ -1947,7 +1950,7 @@ test("StrictMode browser verification keeps inspection and exact cube download a
       select.value = value
       await act(() => select.dispatchEvent(new window.Event("change", { bubbles: true })))
     }
-    for (const checkbox of container.querySelectorAll('input[type="checkbox"]')) await act(() => checkbox.click())
+    for (const checkbox of container.querySelectorAll('[role="checkbox"]')) await act(() => checkbox.click())
     assert.equal(button("Verify still").disabled, false)
     await act(() => button("Verify still").click())
     await complete()
@@ -1993,7 +1996,10 @@ test("browser video shortcuts select interval frames, clamp jumps and respect fi
   document.body.append(container)
   const root = createRoot(container)
   const button = (name) => [...container.querySelectorAll("button")].find((node) => node.textContent === name)
-  const field = () => container.querySelector('input[type="number"][step="1"]')
+  const field = () =>
+    [...container.querySelectorAll("label")]
+      .find((node) => node.textContent.startsWith("Frame in"))
+      .querySelector("input")
   const key = (target, key, options = {}) =>
     act(() =>
       target.dispatchEvent(new window.KeyboardEvent("keydown", { bubbles: true, cancelable: true, key, ...options })),
@@ -2015,18 +2021,18 @@ test("browser video shortcuts select interval frames, clamp jumps and respect fi
     await act(() =>
       root.render(React.createElement(BrowserVerification, { setup: { ...setup, profile: "Sony S-Log3" } })),
     )
-    await act(() => [...container.querySelectorAll('input[type="radio"]')][1].click())
+    await act(() => [...container.querySelectorAll('[role="radio"]')][1].click())
     const input = container.querySelector('input[type="file"]')
     Object.defineProperty(input, "files", { value: [new window.File(["video"], "camera.mp4")] })
     await act(() => input.dispatchEvent(new window.Event("change", { bubbles: true })))
     await act(() => button("Inspect video").click())
     await finish()
     const preview = container.querySelector('[aria-label="Browser camera verification"]')
-    const confirm = [...container.querySelectorAll('input[type="checkbox"]')].at(-1)
+    const confirm = [...container.querySelectorAll('[role="checkbox"]')].at(-1)
     await act(() => confirm.click())
     await key(preview, "ArrowRight")
     assert.equal(field().value, "1")
-    assert.equal(confirm.checked, false, "changing frames requires confirmation again")
+    assert.equal(confirm.getAttribute("aria-checked"), "false", "changing frames requires confirmation again")
     await key(preview, "ArrowRight", { shiftKey: true })
     assert.equal(field().value, "11")
     await key(preview, "ArrowRight", { shiftKey: true })

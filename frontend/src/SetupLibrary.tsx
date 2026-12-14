@@ -13,7 +13,7 @@ type Library = ReturnType<typeof useSetupLibrary>
 export function LibraryProblem({ library }: { library: Library }) {
   if (library.state.kind !== "damaged") return null
   return (
-    <Alert variant="error" className="p-3">
+    <Alert variant="destructive" className="p-3">
       <AlertDescription>{library.state.message}</AlertDescription>
     </Alert>
   )
@@ -118,7 +118,7 @@ export function LoadSetup({
             </p>
           )}
           {library.deleteError && (
-            <Alert variant="error" className="sm:col-span-2">
+            <Alert variant="destructive" className="sm:col-span-2">
               <AlertDescription>{library.deleteError}</AlertDescription>
             </Alert>
           )}
@@ -190,7 +190,7 @@ export function SaveSetup({ library }: { library: Library }) {
           {saveFeedback?.kind === "done" && saveFeedback.message}
         </p>
         {saveFeedback?.kind === "failed" && (
-          <Alert variant="error" className="sm:col-span-2">
+          <Alert variant="destructive" className="sm:col-span-2">
             <AlertDescription>{saveFeedback.message}</AlertDescription>
           </Alert>
         )}

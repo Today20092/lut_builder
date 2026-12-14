@@ -8,7 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldGroup, FieldLabel, FieldTitle } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/native-select"
-import { Radio } from "@/components/ui/radio-group"
+import { RadioGroupItem } from "@/components/ui/radio-group"
 import { toast } from "@/components/ui/toast"
 import { BandInspector, BandStatusBar } from "./BandInspector"
 import { BandNumberInput } from "./BandNumberInput"
@@ -218,7 +218,12 @@ export function App() {
     setRemovingBandIndex(null)
     editSetup((current) => applyExposurePreset(current, catalog.palette, preset, arrangement), 0)
     setBandStatus("")
-    toast.add({ title: "Preset applied", description: "Adjust or undo it in Edit.", type: "success" })
+    // One id, so applying presets in a row updates the message instead of stacking copies.
+    toast.success("Preset applied", {
+      id: "preset-applied",
+      description: "Adjust or undo it in Edit.",
+      duration: 3500,
+    })
   }
 
   const locked = isGenerating || isLoadingSetup || !session.ready
@@ -293,7 +298,7 @@ export function App() {
               >
                 {modes.map((value) => (
                   <label key={value}>
-                    <Radio value={value} />
+                    <RadioGroupItem value={value} />
                     {bandModes[value].title}
                     <span className="sr-only"> {bandModes[value].description}</span>
                   </label>
@@ -437,7 +442,7 @@ export function App() {
                         <Checkbox
                           checked={setup.monochrome}
                           disabled={setup.fill_mode || Boolean(setup.imported_lut)}
-                          onCheckedChange={(e: boolean) => patchSetup({ monochrome: e })}
+                          onCheckedChange={(checked) => patchSetup({ monochrome: checked === true })}
                         />
                         Monochrome base
                       </label>
@@ -552,7 +557,7 @@ export function App() {
                     </p>
                   ))}
                   {problem && (
-                    <Alert variant={problem.kind === "invalid" ? "error" : "warning"}>
+                    <Alert variant={problem.kind === "invalid" ? "destructive" : "warning"}>
                       <AlertDescription>
                         {problem.kind === "invalid" ? problem.message : `Preview unavailable: ${problem.message}`}
                       </AlertDescription>
@@ -680,7 +685,7 @@ export function App() {
                   <label className="flex items-center gap-2 text-sm font-medium">
                     <Checkbox
                       checked={setup.low_signal_warning}
-                      onCheckedChange={(e: boolean) => patchSetup({ low_signal_warning: e })}
+                      onCheckedChange={(checked) => patchSetup({ low_signal_warning: checked === true })}
                     />
                     Low recorded-signal warning
                   </label>
@@ -695,7 +700,7 @@ export function App() {
                   <label className="flex items-center gap-2 text-sm font-medium">
                     <Checkbox
                       checked={setup.high_signal_warning}
-                      onCheckedChange={(e: boolean) => patchSetup({ high_signal_warning: e })}
+                      onCheckedChange={(checked) => patchSetup({ high_signal_warning: checked === true })}
                     />
                     High recorded-signal warning
                   </label>

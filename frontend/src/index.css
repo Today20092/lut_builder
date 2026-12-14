@@ -1,3 +1,5 @@
+@layer ui-sdk;
+
 @import "tailwindcss" source("./");
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -405,7 +407,7 @@ details.border[open] > summary {
 .workspace-tab:hover {
   color: var(--foreground);
 }
-.workspace-tab[data-active],
+.workspace-tab[data-selected],
 .workspace-mobile-navigation > button[aria-current="page"] {
   border-color: var(--border);
   background: var(--background);
@@ -651,7 +653,7 @@ details.border[open] > summary {
   height: 1rem;
   transition: transform 160ms ease-out;
 }
-.band-inspector-toggle[data-panel-open] > svg {
+.band-inspector-toggle[data-open] > svg {
   transform: rotate(180deg);
 }
 .workspace-band-picker {
@@ -719,7 +721,7 @@ details.border[open] > summary {
 .band-slider [data-slot="slider-indicator"] {
   background: transparent;
 }
-.band-slider [data-slot="slider-track"]::before {
+.band-slider [data-slot="slider-track"] {
   background: color-mix(in oklch, var(--foreground), transparent 70%);
 }
 .band-slider [data-slot="slider-thumb"] {
@@ -786,7 +788,7 @@ details.border[open] > summary {
   }
 }
 @media (min-width: 960px) {
-  [data-slot="toast-viewport"] {
+  [data-slot="toast-region"] {
     bottom: 4.5rem;
   }
 }
@@ -1108,7 +1110,7 @@ details.border[open] > summary {
 }
 
 @media (max-width: 959px) {
-  [data-slot="toast-viewport"] {
+  [data-slot="toast-region"] {
     bottom: calc(5.5rem + env(safe-area-inset-bottom));
   }
   [data-slot="toast-close"] {
@@ -1134,7 +1136,7 @@ details.border[open] > summary {
 
   .workspace [data-slot="input"],
   .workspace [data-slot="native-select"],
-  .workspace [data-slot="toggle-group-item"] {
+  .workspace [data-slot="toggle"] {
     min-height: 3rem;
   }
   .workspace-panel label,
@@ -1690,11 +1692,6 @@ html {
   }
 }
 @media (max-width: 959px) {
-  [data-color-positioner] {
-    position: fixed !important;
-    inset: auto 0 0 !important;
-    transform: none !important;
-  }
   [data-color-picker] {
     width: 100vw;
     max-width: 100vw;
@@ -1742,7 +1739,7 @@ html {
   [data-exposure-graph] {
     forced-color-adjust: none;
   }
-  [data-slot="toggle-group-item"][data-pressed],
+  [data-slot="toggle"][data-pressed],
   .workspace-mode label:has([data-checked]),
   .workspace-mobile-navigation [aria-current="page"] {
     forced-color-adjust: none;
@@ -1753,7 +1750,7 @@ html {
     outline: 3px solid Highlight;
     outline-offset: 2px;
   }
-  label:has(input:focus-visible) {
+  label:has(:focus-visible) {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }

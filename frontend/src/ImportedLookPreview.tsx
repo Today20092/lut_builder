@@ -123,7 +123,7 @@ export function ImportedLookPreview({ setup }: { setup: Setup }) {
         </p>
       )}
       {error && (
-        <Alert variant="error" className="text-xs">
+        <Alert variant="destructive" className="text-xs">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}

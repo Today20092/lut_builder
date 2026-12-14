@@ -1,60 +1,27 @@
 # UI quality checks
 
-Use this workflow when changing layout, styling or controls. The regular frontend
-checks in AGENTS.md still apply. Rendered screens are the evidence: unit tests and
-a clean source-code critique do not establish visual quality. CI runs the
-`@checks` behaviour tests at two sizes, but nobody sees a layout unless you look at
-the screenshots.
-
-While building, use the `browse` MCP server, when available, for one-off questions:
-hover, drag, focus, a single state or console errors. Use it instead of writing a
-throwaway Playwright script. `pnpm ui:shots` remains the completion check, and its
-full-page captures are intended.
+The user tests layout and looks on their own devices. Give them the Tailscale URL
+of a running dev server, as AGENTS.md describes. Do not take or review screenshots
+unless the user asks. For one specific doubt (a click, focus, a console error), use
+the `browse` MCP server instead of writing a Playwright script.
 
 ## Verification commands
 
 From `frontend/`, install locked dependencies with `pnpm install --frozen-lockfile`
 and Chromium with `pnpm exec playwright install chromium` before the first run.
 
-- During edits, run `pnpm verify:fast`. It formats in check mode and lints changed
-  files against HEAD (including untracked files), falling back to full checks
-  when there are no matching files. It runs incremental TypeScript, strict and
-  UI types, changed unit test files (all if none changed), and screenshots with
-  axe and overflow checks for Presets and Edit at 390 light and 1280 dark.
-  Playwright samples the inspector, settings and reference photos on those two
-  projects. To replace that sample with affected test titles, use
-  `pnpm verify:fast "palette|disclosures"`. A filter matching nothing fails.
-- Before handing off UI changes, run `pnpm verify:full`. This runs
-  `scripts/check.sh --full` (including Python checks, frontend formatting,
-  lint, types, unit tests and the normal bundled build), UI types, Pages browser acceptance,
-  all screenshots and the entire Playwright matrix. Review the changed screens
-  in `test-results/shots/`. Fast captures live in `test-results/quick-shots/`.
-  The two build modes have different base paths and must stay separate.
+- `pnpm verify:fast` checks formatting and lint for changed files, types and unit
+  tests, then samples three Playwright behaviours at 390 light and 1280 dark. To
+  replace that sample, pass test titles: `pnpm verify:fast "palette|disclosures"`.
+- `pnpm verify:full` runs `scripts/check.sh --full`, UI types, Pages browser
+  acceptance and the whole Playwright matrix. It is optional: CI runs the same
+  checks, with Playwright at two sizes.
 
-Fast mode runs up to three stages concurrently. Full mode runs two, with at most
-three screenshot contexts and three Playwright workers. Failures leave the command red while independent
-checks finish. Each stage reports elapsed seconds and remaining work.
-`test-results/verify-fast.json` and `test-results/verify-full.json` record progress
-and the last summary. Run one verification command per checkout at a time.
-Use `UI_PORT` for a different Playwright server port if 4187 is busy.
+Run one verification command per checkout at a time. Vite allows one dev server per
+checkout, so Playwright cannot start while the user's dev server runs.
 
-## Standalone screenshot review
-
-From `frontend/`, the screenshot command starts and closes its own server:
-
-```sh
-pnpm ui:shots
-```
-
-It screenshots every screen at 320, 390, 768 and
-1280px in both themes into `frontend/test-results/shots/`, runs axe and an overflow
-check on each, and exercises radio selection and the enlarged-preview dialog. Set
-`UI_URL` for another server and `UI_WIDTHS` for other widths.
-
-Done: the command reports no problems, and you have looked at the screenshots for
-every changed component. Check alignment, balanced spacing, wrapping, contrast,
-overflow, and whether the selected control is obvious. Full-page captures show
-fixed navigation mid-page; that is a capture artifact.
+`pnpm ui:shots` still captures every screen into `frontend/test-results/shots/`.
+Run it only when the user asks for screenshots.
 
 ## Browser acceptance
 
@@ -64,7 +31,7 @@ fixed navigation mid-page; that is a capture artifact.
 
 The Playwright suite in `frontend/tests/ui/` covers geometry, enlarged text, focus,
 recovery and accessibility in more states. It cleans only its own
-`test-results/playwright/` directory, so screenshot review can run alongside it.
+`test-results/playwright/` directory.
 
 ```sh
 pnpm typecheck:ui

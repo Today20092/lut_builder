@@ -1,5 +1,5 @@
 import { useId, useMemo, useRef, useState, type Ref } from "react"
-import { Popover } from "@base-ui/react/popover"
+import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ColorEditor, type ColorModel } from "./ColorEditor"
@@ -54,8 +54,8 @@ export function ColorPicker({
   return (
     <fieldset className="grid min-w-0 gap-2" disabled={disabled}>
       <legend className={hideLabel ? "sr-only" : "text-sm font-medium"}>{label}</legend>
-      <Popover.Root
-        modal={mobilePicker}
+      <Popover
+        presentation={mobilePicker ? "sheet" : "popover"}
         open={open}
         onOpenChange={(nextOpen, eventDetails) => {
           if (nextOpen) {
@@ -69,7 +69,7 @@ export function ColorPicker({
         }}
       >
         <div className={`flex min-w-0 items-center ${hideLabel ? "gap-1 sm:gap-2" : "gap-2"}`}>
-          <Popover.Trigger
+          <PopoverTrigger
             ref={triggerRef}
             aria-label={`Open ${label} picker`}
             className={`flex ${hideLabel ? "size-7 sm:size-9" : "size-9"} shrink-0 items-center justify-center rounded-md border border-control outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50`}
@@ -80,7 +80,7 @@ export function ColorPicker({
               className="size-5 shrink-0 rounded border border-black/10"
               style={{ backgroundColor: isHexColor(value) ? value : "#000000" }}
             />
-          </Popover.Trigger>
+          </PopoverTrigger>
           <Input
             aria-label={`${label} hex value`}
             aria-describedby={isHexColor(hexValue) ? undefined : hexErrorId}
@@ -107,93 +107,83 @@ export function ColorPicker({
         <span id={hexErrorId} role="status" className="empty:hidden text-xs text-destructive">
           {isHexColor(hexValue) ? "" : "Enter six hex digits, such as #2563eb. Leaving restores the last color."}
         </span>
-        <Popover.Portal>
-          <Popover.Positioner
-            data-color-positioner
-            align="start"
-            className="z-50"
-            side="bottom"
-            collisionAvoidance={{ side: "flip", align: "shift", fallbackAxisSide: "none" }}
-            sideOffset={8}
-          >
-            <Popover.Popup
-              data-workbench-popup
-              data-color-picker
-              aria-label={`${label} picker`}
-              className="grid max-h-[var(--available-height)] w-80 max-w-[calc(100vw-2rem)] gap-4 overflow-y-auto rounded-lg border bg-popover p-3 text-popover-foreground shadow-lg outline-none"
+        <PopoverContent
+          align="start"
+          sideOffset={8}
+          data-color-picker
+          aria-label={`${label} picker`}
+          className="grid max-h-[var(--available-height)] w-80 max-w-[calc(100vw-2rem)] gap-4 overflow-y-auto rounded-lg border bg-popover p-3 text-popover-foreground shadow-lg outline-none"
+        >
+          <div className="sticky top-0 z-10 grid gap-3 bg-popover pb-3">
+            <div className="flex items-center justify-between gap-2">
+              <Button type="button" size="sm" variant="outline" onClick={() => setShowPresets((shown) => !shown)}>
+                {showPresets ? "Custom color" : "Tailwind presets"}
+              </Button>
+              <PopoverClose render={<Button size="sm" variant="ghost" />}>Done</PopoverClose>
+            </div>
+            <div
+              className="flex min-h-16 items-center gap-3 rounded-lg border p-2"
+              role="group"
+              aria-label="Saved color preview"
             >
-              <div className="sticky top-0 z-10 grid gap-3 bg-popover pb-3">
-                <div className="flex items-center justify-between gap-2">
-                  <Button type="button" size="sm" variant="outline" onClick={() => setShowPresets((shown) => !shown)}>
-                    {showPresets ? "Custom color" : "Tailwind presets"}
-                  </Button>
-                  <Popover.Close render={<Button size="sm" variant="ghost" />}>Done</Popover.Close>
-                </div>
-                <div
-                  className="flex min-h-16 items-center gap-3 rounded-lg border p-2"
-                  role="group"
-                  aria-label="Saved color preview"
-                >
-                  <span
-                    role="img"
-                    aria-label={`Saved sRGB color ${isHexColor(value) ? value : "invalid"}`}
-                    className="size-12 shrink-0 rounded-md border"
-                    style={{ backgroundColor: isHexColor(value) ? value : "transparent" }}
-                  />
-                  <div className="grid min-w-0 gap-1">
-                    <span className="text-xs text-muted-foreground">Saved color · sRGB</span>
-                    <output aria-label="Saved color hex" className="font-mono text-sm">
-                      {isHexColor(value) ? value.toUpperCase() : "Invalid HEX"}
-                    </output>
-                  </div>
-                </div>
+              <span
+                role="img"
+                aria-label={`Saved sRGB color ${isHexColor(value) ? value : "invalid"}`}
+                className="size-12 shrink-0 rounded-md border"
+                style={{ backgroundColor: isHexColor(value) ? value : "transparent" }}
+              />
+              <div className="grid min-w-0 gap-1">
+                <span className="text-xs text-muted-foreground">Saved color · sRGB</span>
+                <output aria-label="Saved color hex" className="font-mono text-sm">
+                  {isHexColor(value) ? value.toUpperCase() : "Invalid HEX"}
+                </output>
               </div>
-              <div className={showPresets ? "hidden" : "grid min-w-0 gap-3"}>
-                <ColorEditor
-                  color={value}
-                  model={colorModel}
-                  onModelChange={setColorModel}
-                  onChange={onChange}
-                  hexLabel={`${label} hex color`}
-                />
-              </div>
-              {showPresets && (
-                <div className="grid min-w-0 gap-3">
-                  <Input
-                    aria-label={`Search ${label} palette`}
-                    className={fieldClass}
-                    value={search}
-                    placeholder="Search red-500 or #ef44"
-                    onChange={(event) => setSearch(event.target.value)}
-                  />
-                  <div className="grid gap-3">
-                    {presetGroups.length === 0 && <p className="text-xs text-muted-foreground">No matching colors.</p>}
-                    {presetGroups.map(([family, colors]) => (
-                      <div className="grid min-w-0 grid-cols-6 gap-1" key={family}>
-                        <span className="col-span-6 text-xs text-muted-foreground">{family}</span>
-                        {colors.map((color) => (
-                          <button
-                            aria-label={color.name}
-                            aria-pressed={color.hex.toLowerCase() === value.toLowerCase()}
-                            className={`h-8 rounded border border-black/10 text-[10px] outline-none focus-visible:ring-2 focus-visible:ring-ring ${color.hex.toLowerCase() === value.toLowerCase() ? "ring-2 ring-ring ring-offset-1" : ""}`}
-                            key={color.name}
-                            title={color.name}
-                            type="button"
-                            style={{ backgroundColor: color.hex, color: contrastTextColor(color.hex) }}
-                            onClick={() => onChange(color.hex)}
-                          >
-                            {color.name.split("-").at(-1)}
-                          </button>
-                        ))}
-                      </div>
+            </div>
+          </div>
+          <div className={showPresets ? "hidden" : "grid min-w-0 gap-3"}>
+            <ColorEditor
+              color={value}
+              model={colorModel}
+              onModelChange={setColorModel}
+              onChange={onChange}
+              hexLabel={`${label} hex color`}
+            />
+          </div>
+          {showPresets && (
+            <div className="grid min-w-0 gap-3">
+              <Input
+                aria-label={`Search ${label} palette`}
+                className={fieldClass}
+                value={search}
+                placeholder="Search red-500 or #ef44"
+                onChange={(event) => setSearch(event.target.value)}
+              />
+              <div className="grid gap-3">
+                {presetGroups.length === 0 && <p className="text-xs text-muted-foreground">No matching colors.</p>}
+                {presetGroups.map(([family, colors]) => (
+                  <div className="grid min-w-0 grid-cols-6 gap-1" key={family}>
+                    <span className="col-span-6 text-xs text-muted-foreground">{family}</span>
+                    {colors.map((color) => (
+                      <button
+                        aria-label={color.name}
+                        aria-pressed={color.hex.toLowerCase() === value.toLowerCase()}
+                        className={`h-8 rounded border border-black/10 text-[10px] outline-none focus-visible:ring-2 focus-visible:ring-ring ${color.hex.toLowerCase() === value.toLowerCase() ? "ring-2 ring-ring ring-offset-1" : ""}`}
+                        key={color.name}
+                        title={color.name}
+                        type="button"
+                        style={{ backgroundColor: color.hex, color: contrastTextColor(color.hex) }}
+                        onClick={() => onChange(color.hex)}
+                      >
+                        {color.name.split("-").at(-1)}
+                      </button>
                     ))}
                   </div>
-                </div>
-              )}
-            </Popover.Popup>
-          </Popover.Positioner>
-        </Popover.Portal>
-      </Popover.Root>
+                ))}
+              </div>
+            </div>
+          )}
+        </PopoverContent>
+      </Popover>
     </fieldset>
   )
 }

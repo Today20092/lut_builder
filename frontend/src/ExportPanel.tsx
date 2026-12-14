@@ -103,7 +103,7 @@ export function ExportPanel({
             </p>
           )}
           {problem && (
-            <Alert variant={problem.kind === "invalid" ? "error" : "warning"} id="export-problem">
+            <Alert variant={problem.kind === "invalid" ? "destructive" : "warning"} id="export-problem">
               <AlertTitle>
                 {problem.kind === "invalid" ? "Correct this before downloading" : "Preview unavailable"}
               </AlertTitle>

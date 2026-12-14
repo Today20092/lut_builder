@@ -5,9 +5,11 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { build, stop } from "esbuild"
 import { JSDOM } from "jsdom"
+import { exposeDomClasses } from "./dom-globals.mjs"
 import { Effect } from "effect"
 import { generateCube } from "../src/lutEngine.ts"
 const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" })
+exposeDomClasses(dom.window)
 for (const key of ["window", "document", "Element", "HTMLElement", "Node"])
   globalThis[key] = key === "window" ? dom.window : dom.window[key]
 Object.defineProperty(globalThis, "navigator", { value: dom.window.navigator })
@@ -23,7 +25,7 @@ after(() => dom.window.close())
 const bundle = await build({
   bundle: true,
   define: { "import.meta.env.BASE_URL": JSON.stringify("/lut_builder/") },
-  external: ["@base-ui/react/*", "lucide-react", "react", "react/jsx-runtime", "react-dom", "react-dom/client"],
+  external: ["@ui-sdk/react/*", "lucide-react", "react", "react/jsx-runtime", "react-dom", "react-dom/client"],
   format: "esm",
   jsx: "automatic",
   platform: "node",

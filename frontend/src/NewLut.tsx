@@ -1,4 +1,4 @@
-import { Radio } from "@/components/ui/radio-group"
+import { RadioGroupItem } from "@/components/ui/radio-group"
 import { RadioChoices } from "./RadioChoices"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { InlineDisclosure } from "./WorkspaceTask"
@@ -92,7 +92,7 @@ export function NewLut({
             : "Pick a starting point. Not sure? Keep the first one: you can switch presets or change any band and color later."}
         </p>
         {error && (
-          <Alert variant="error">
+          <Alert variant="destructive">
             <AlertDescription>
               {error} {returning ? "Your current setup is unchanged. Try again or cancel." : "Try again."}
             </AlertDescription>
@@ -157,7 +157,7 @@ export function NewLut({
                     return (
                       <label key={option.name} className="new-lut-preset">
                         <span className="flex items-center gap-3">
-                          <Radio value={option.name} />
+                          <RadioGroupItem value={option.name} />
                           <strong>{option.name}</strong>
                         </span>
                         <span className="text-sm text-muted-foreground">{option.detail}</span>

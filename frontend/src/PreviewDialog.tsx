@@ -1,7 +1,7 @@
 import type { ReactNode, RefObject } from "react"
 import { Minimize } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogPopup, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 
 /** Enlarged view of on-page content; closing returns focus to the control that opened it. */
@@ -29,11 +29,10 @@ export function PreviewDialog({
         if (!next) onClose()
       }}
     >
-      <DialogPopup
+      <DialogContent
         showCloseButton={false}
-        bottomStickOnMobile={false}
-        finalFocus={returnFocus}
-        className={cn("block overflow-auto p-4 sm:max-w-6xl", className)}
+        finalFocus={() => returnFocus.current}
+        className={cn("block max-h-[calc(100dvh-2rem)] overflow-auto p-4 sm:max-w-6xl", className)}
       >
         <div className="sticky top-0 z-10 mb-3 flex flex-wrap items-center justify-between gap-3 bg-popover pb-2">
           <DialogTitle className="text-lg font-semibold">{title}</DialogTitle>
@@ -43,7 +42,7 @@ export function PreviewDialog({
           </Button>
         </div>
         {children}
-      </DialogPopup>
+      </DialogContent>
     </Dialog>
   )
 }
