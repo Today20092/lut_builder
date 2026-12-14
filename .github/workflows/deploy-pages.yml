@@ -48,6 +48,7 @@ jobs:
     needs: select
     if: needs.select.outputs.build == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: frontend
@@ -85,22 +86,23 @@ jobs:
       - run: pnpm build
         env:
           LUT_BUILDER_PAGES: "true"
-      - name: Install browser acceptance tools
-        # Normally about a minute. A stalled download once held a release for 20.
-        timeout-minutes: 5
-        if: needs.select.outputs.browser == 'true' || needs.select.outputs.manual == 'true'
-        run: |
-          npm install --prefix "$RUNNER_TEMP/browser-check" --no-save playwright@1.65.1
-          node "$RUNNER_TEMP/browser-check/node_modules/playwright/cli.js" install --with-deps chromium firefox webkit
+      # The Playwright image already holds the browsers and their system packages. Installing
+      # those with apt made releases wait on, and fail with, Ubuntu's package mirror.
       - name: Check static browser workflows
         if: needs.select.outputs.browser == 'true' || needs.select.outputs.manual == 'true'
         env:
+          PLAYWRIGHT_VERSION: 1.65.1
           SKIP_BUILD: "1"
           BROWSERS: chromium firefox webkit
-          PLAYWRIGHT_MODULE: ${{ runner.temp }}/browser-check/node_modules/playwright/index.mjs
           CHECK_BROWSER: ${{ needs.select.outputs.browser }}
           CHECK_MANUAL: ${{ needs.select.outputs.manual }}
-        run: node scripts/check-browser.mjs
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser-check" --no-save "playwright@$PLAYWRIGHT_VERSION"
+          docker run --rm --init --ipc=host \
+            -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -v "$RUNNER_TEMP:$RUNNER_TEMP" -w "$PWD" \
+            -e SKIP_BUILD -e BROWSERS -e CHECK_BROWSER -e CHECK_MANUAL \
+            -e PLAYWRIGHT_MODULE="$RUNNER_TEMP/browser-check/node_modules/playwright/index.mjs" \
+            "mcr.microsoft.com/playwright:v$PLAYWRIGHT_VERSION-noble" node scripts/check-browser.mjs
       - uses: actions/upload-pages-artifact@v5
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
@@ -125,8 +127,8 @@ jobs:
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
-        timeout-minutes: 5
+      # The runner already has Chromium's system packages, so this needs no apt.
+      - run: pnpm exec playwright install chromium
       # One phone and one desktop size, one theme each. `pnpm verify:full` runs all six.
       - run: pnpm test:ui:checks --project=390-light --project=1280-dark
       - uses: actions/upload-artifact@v7
