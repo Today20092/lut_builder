@@ -5,6 +5,11 @@ checks in AGENTS.md still apply. Rendered screens are the evidence: unit tests a
 a clean source-code critique do not establish visual quality. No CI job runs these
 checks, so a UI change is only reviewed if someone runs them.
 
+While building, use the `browse` MCP server, when available, for one-off questions:
+hover, drag, focus, a single state or console errors. Use it instead of writing a
+throwaway Playwright script. `pnpm ui:shots` remains the completion check, and its
+full-page captures are intended.
+
 ## Fast review
 
 From `frontend/`, with `pnpm dev` running (install Chromium once with
@@ -31,7 +36,8 @@ fixed navigation mid-page; that is a capture artifact.
 ## Deeper behaviour tests
 
 The Playwright suite in `frontend/tests/ui/` covers geometry, enlarged text, focus,
-recovery and accessibility in more states. It is optional and slower:
+recovery and accessibility in more states. It is optional and slower. Review the
+`ui:shots` images first: starting this suite empties `test-results/`, including `shots/`.
 
 ```sh
 pnpm typecheck:ui

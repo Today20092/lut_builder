@@ -76,7 +76,7 @@ jobs:
       - name: Install browser acceptance tools
         if: needs.select.outputs.browser == 'true' || needs.select.outputs.manual == 'true'
         run: |
-          npm install --prefix "$RUNNER_TEMP/browser-check" --no-save playwright@1.61.1
+          npm install --prefix "$RUNNER_TEMP/browser-check" --no-save playwright@1.65.1
           node "$RUNNER_TEMP/browser-check/node_modules/playwright/cli.js" install --with-deps chromium firefox webkit
       - name: Check static browser workflows
         if: needs.select.outputs.browser == 'true' || needs.select.outputs.manual == 'true'

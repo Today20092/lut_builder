@@ -11,6 +11,7 @@ when present.
 ### Maintainability
 
 Prioritize ease of future changes over implementation speed or the smallest diff.
+This takes priority over minimal-diff modes or plugins.
 Choose the simplest design that keeps the affected code easy to understand, test,
 and extend for documented workflows and planned work.
 
@@ -56,6 +57,13 @@ pnpm build
 
 For markup, control or accessible-name changes, also run `pnpm check:browser`: it
 builds in Pages mode and runs the same browser acceptance test as CI (about 30 seconds).
+
+For LUT calculation or camera-profile changes in Python or TypeScript, also run this
+from the repository root; `pnpm test` does not include it:
+
+```sh
+node --experimental-strip-types --test frontend/tests/python-parity.mjs frontend/tests/imported-lut-parity.mjs
+```
 
 The build checks TypeScript and regenerates `src/lut_builder/static/`; include the
 rebuilt assets with frontend changes. Edit browser source in `frontend/`.
