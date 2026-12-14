@@ -13,9 +13,6 @@ import numpy as np
 
 MIDDLE_GREY = 0.18
 
-# ITU-R BT.709 luminance coefficients.
-LUMA_WEIGHTS = np.array([0.2126, 0.7152, 0.0722])
-
 # Colour exposes this camera log curve through its CCTF registry rather than
 # LOG_DECODINGS. Register the existing decoder so every camera profile keeps
 # using the same validated log-decoding path.
@@ -163,11 +160,6 @@ def oklch_to_hex(L: float, C: float, H: float) -> str:
 
     r, g, b_ch = (int(round(x * 255)) for x in rgb)
     return f"#{r:02x}{g:02x}{b_ch:02x}"
-
-
-def oklch_to_rgb(L: float, C: float, H: float) -> list[float]:
-    """Returns OKLCH as a [r, g, b] list of 0.0-1.0 floats."""
-    return hex_to_rgb(oklch_to_hex(L, C, H))
 
 
 # ---------------------------------------------------------------------------

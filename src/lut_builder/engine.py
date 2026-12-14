@@ -34,6 +34,14 @@ def _format_cube(
     return buffer.getvalue()
 
 
+def _exact_number(value: float) -> str:
+    """Shortest exact text, spelled as JavaScript's String(value) for identical headers."""
+    value += 0.0  # Normalize negative zero.
+    if value and not 1e-6 <= abs(value) < 1e21:
+        return repr(value).replace("e-0", "e-")
+    return np.format_float_positional(value, trim="-")
+
+
 def serialize_lut(setup: LutSetup, *, diagnostics: bool = True) -> bytes:
     """Return the ordinary export, including its header and sampled table."""
     if not diagnostics:
@@ -271,26 +279,21 @@ def _build_lut_bytes(setup: LutSetup) -> bytes:
     if bands:
         comments.append(f"False Color Bands ({mode_label}{fill_label}):")
         for band in sorted(bands, key=lambda b: b["stop"]):
+            stop, width = _exact_number(band["stop"]), _exact_number(band["width"])
             if fill_mode:
                 if band_mode == "ire":
-                    comments.append(
-                        f"  {band['stop']:.0f} IRE  ->  {band['color']}  (fill zone)"
-                    )
+                    comments.append(f"  {stop} IRE  ->  {band['color']}  (fill zone)")
                 else:
                     sign = "+" if band["stop"] >= 0 else ""
                     comments.append(
-                        f"  Stop {sign}{band['stop']:.1f}  ->  {band['color']}  (fill zone)"
+                        f"  Stop {sign}{stop}  ->  {band['color']}  (fill zone)"
                     )
             elif band_mode == "ire":
-                comments.append(
-                    f"  {band['stop']:.0f} IRE  "
-                    f"+/-{band['width']:.0f} IRE  ->  {band['color']}"
-                )
+                comments.append(f"  {stop} IRE  +/-{width} IRE  ->  {band['color']}")
             else:
                 sign = "+" if band["stop"] >= 0 else ""
                 comments.append(
-                    f"  Stop {sign}{band['stop']:.1f}  "
-                    f"+/-{band['width']:.2f} stops  ->  {band['color']}"
+                    f"  Stop {sign}{stop}  +/-{width} stops  ->  {band['color']}"
                 )
     else:
         comments.append("False Color Bands: none")

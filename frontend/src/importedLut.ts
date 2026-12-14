@@ -52,7 +52,8 @@ export function parseImportedCube(text: string): ImportedCube {
       if (seen.has(directive) || rows.length) throw new Error(`Duplicate or misplaced ${directive} header.`)
       seen.add(directive)
       if (directive === "TITLE") {
-        if (!/^TITLE\s+"[^"\r\n]*"$/.test(line)) throw new Error("TITLE must contain a quoted name.")
+        // Read the raw line: a quoted name may contain "#".
+        if (!/^\s*TITLE\s+"[^"\r\n]*"\s*(#|$)/.test(raw)) throw new Error("TITLE must contain a quoted name.")
       } else if (directive === "LUT_3D_SIZE") {
         if (tokens.length !== 2 || !/^\d+$/.test(sizeToken) || Number(sizeToken) < 2 || Number(sizeToken) > 65)
           throw new Error("Imported 3D cube size must be an integer from 2 to 65.")

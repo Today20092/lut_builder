@@ -17,7 +17,7 @@ sensor saturation.
   Export sizes remain 17, 33, and 65.
 - Up to 16 MiB of cube text; exactly N³ finite RGB triples, red varying fastest.
   Decimal/scientific numeric notation is supported. Empty lines, comments,
-  a quoted `TITLE`, and optional three-channel `DOMAIN_MIN` / `DOMAIN_MAX` headers
+  a quoted `TITLE` (which may contain `#`), and optional three-channel `DOMAIN_MIN` / `DOMAIN_MAX` headers
   before the table are supported. Duplicate/misplaced headers and unknown directives
   fail visibly. 1D LUTs and combined shapers require a single baked 3D export first.
 - Domain bounds must be finite and strictly increasing, with a finite span.
@@ -58,7 +58,7 @@ outside imported mode.
 
 Overlay priority stays unchanged: ordered bands (last matching band wins), or fill
 zones; then low encoded-channel warning; then high warning. The warning tolerance
-remains half an export-grid step. Imported point markers require a positive finite
+remains one export-grid step. Imported point markers require a positive finite
 half-width; a mathematically zero-width point would commonly miss every sample.
 
 Diagnostic hex colors mean **display sRGB**. Decode sRGB to linear BT.709 primaries,

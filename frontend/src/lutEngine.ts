@@ -231,15 +231,13 @@ function comments(
       if (setup.fill_mode) {
         lines.push(
           setup.band_mode === "ire"
-            ? `  ${band.stop.toFixed(0)} IRE  ->  ${band.color}  (fill zone)`
-            : `  Stop ${band.stop >= 0 ? "+" : ""}${band.stop.toFixed(1)}  ->  ${band.color}  (fill zone)`,
+            ? `  ${band.stop} IRE  ->  ${band.color}  (fill zone)`
+            : `  Stop ${band.stop >= 0 ? "+" : ""}${band.stop}  ->  ${band.color}  (fill zone)`,
         )
       } else if (setup.band_mode === "ire") {
-        lines.push(`  ${band.stop.toFixed(0)} IRE  +/-${band.width.toFixed(0)} IRE  ->  ${band.color}`)
+        lines.push(`  ${band.stop} IRE  +/-${band.width} IRE  ->  ${band.color}`)
       } else {
-        lines.push(
-          `  Stop ${band.stop >= 0 ? "+" : ""}${band.stop.toFixed(1)}  +/-${band.width.toFixed(2)} stops  ->  ${band.color}`,
-        )
+        lines.push(`  Stop ${band.stop >= 0 ? "+" : ""}${band.stop}  +/-${band.width} stops  ->  ${band.color}`)
       }
     }
   } else {
@@ -529,7 +527,7 @@ export function cubeFilename(output: string) {
   const basename = output.replaceAll("\\", "/").split("/").at(-1) ?? ""
   const stem =
     basename
-      .replace(/\.[^.]*$/, "")
+      .replace(/\.cube$/i, "")
       .replace(/[^A-Za-z0-9_-]+/g, "_")
       .replace(/^[_-]+|[_-]+$/g, "") || "lut"
   return `${stem}.cube`
