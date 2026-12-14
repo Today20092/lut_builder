@@ -14,7 +14,7 @@ from .data import (
     hex_to_rgb,
 )
 from .imported_lut import overlay_in_output, parse_cube
-from .setup import EDGE_TOLERANCE, LutSetup
+from .setup import LutSetup, map_exposure_indices
 
 
 def _format_cube(
@@ -32,49 +32,6 @@ def _format_cube(
     rows = np.ascontiguousarray(table.transpose(2, 1, 0, 3).reshape(-1, 3))
     np.savetxt(buffer, rows, fmt="%.7f", delimiter=" ", newline="\n")
     return buffer.getvalue()
-
-
-def _overlay_indices(
-    values: np.ndarray,
-    setup: LutSetup,
-    *,
-    low_signal_mask: np.ndarray | None,
-    high_signal_mask: np.ndarray | None,
-) -> tuple[np.ndarray, list[str]]:
-    """Map each node's exposure value and warnings to a compact palette index (-1 = none)."""
-    palette: list[str] = []
-    color_to_index: dict[str, int] = {}
-
-    def index_of(hex_color: str) -> int:
-        idx = color_to_index.get(hex_color)
-        if idx is None:
-            idx = len(palette)
-            color_to_index[hex_color] = idx
-            palette.append(hex_color)
-        return idx
-
-    indices = np.full(values.shape, -1, dtype=np.int16)
-
-    if setup.fill_mode and setup.bands:
-        bands = sorted(setup.bands, key=lambda band: band["stop"])
-        boundaries = np.array([band["stop"] for band in bands[:-1]])
-        band_indices = np.array(
-            [index_of(band["color"]) for band in bands], dtype=np.int16
-        )
-        zones = np.searchsorted(boundaries - EDGE_TOLERANCE, values, side="right")
-        indices[:] = band_indices[zones]
-    else:
-        for band in setup.bands:
-            width = band["width"] + EDGE_TOLERANCE
-            mask = (values >= band["stop"] - width) & (values <= band["stop"] + width)
-            indices[mask] = index_of(band["color"])
-
-    if setup.low_signal_warning and low_signal_mask is not None:
-        indices[low_signal_mask] = index_of(setup.low_signal_hex)
-    if setup.high_signal_warning and high_signal_mask is not None:
-        indices[high_signal_mask] = index_of(setup.high_signal_hex)
-
-    return indices, palette
 
 
 def serialize_lut(setup: LutSetup, *, diagnostics: bool = True) -> bytes:
@@ -159,6 +116,10 @@ def _build_lut_bytes(setup: LutSetup) -> bytes:
     # Convert scene-linear RGB to CIE XYZ using the *source* colourspace's
     # own primary matrix, then extract Y (the luminance channel).
     #
+    # Do not apply Rec.709 luma weights (0.2126, 0.7152, 0.0722) to wide
+    # camera gamuts (S-Gamut3.Cine, V-Gamut, etc.) — those coefficients
+    # only describe Rec.709 primaries.
+    #
     # CIE Y is gamut-independent: the same physical light produces the
     # same Y regardless of which RGB encoding carries it.
     # ------------------------------------------------------------------
@@ -192,7 +153,8 @@ def _build_lut_bytes(setup: LutSetup) -> bytes:
             Y_tgt = np.dot(rgb_linear_tgt, tgt_cs.matrix_RGB_to_XYZ[1, :])
             rgb_linear_tgt = np.column_stack([Y_tgt, Y_tgt, Y_tgt])
 
-        # Apply display transfer function (OETF for Rec.709/Rec.2020, or log).
+        # Apply display transfer function: Rec.709 and Rec.2020 use an OETF,
+        # not log_encoding() (which would apply the wrong curve and shift values).
         if target.encoding == "oetf":
             final_data = colour.models.oetf(rgb_linear_tgt, function=target.transfer)
         else:
@@ -222,6 +184,9 @@ def _build_lut_bytes(setup: LutSetup) -> bytes:
     # ------------------------------------------------------------------
     # 8. Encoded-signal warnings
     #
+    # These configurable code-value thresholds flag the encoded LUT input.
+    # They cannot prove physical sensor clipping from processed RGB.
+    #
     # A host interpolates between lattice nodes, so a value at the threshold
     # renders solidly only if every node of its cell is flagged. Widening each
     # test by one grid step guarantees that; the warning fades in up to one
@@ -241,7 +206,7 @@ def _build_lut_bytes(setup: LutSetup) -> bytes:
         channel_max = np.max(samples, axis=1)
         high_mask = channel_max >= (signal_ceiling - warning_tolerance)
 
-    overlay_idx, palette = _overlay_indices(
+    overlay_idx, palette = map_exposure_indices(
         band_values,
         setup,
         low_signal_mask=low_mask,
@@ -262,9 +227,8 @@ def _build_lut_bytes(setup: LutSetup) -> bytes:
 
     # ------------------------------------------------------------------
     # 9. Build comment header
-    # colour.LUT3D.comments is a list of strings written as '# ...' lines
-    # at the top of the .cube file — readable in any text editor and
-    # visible in Resolve's LUT browser tooltip.
+    # Written as '# ...' lines at the top of the .cube file by _format_cube —
+    # readable in any text editor and visible in Resolve's LUT browser tooltip.
     # ------------------------------------------------------------------
     comments = [
         f"Generated   : {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",

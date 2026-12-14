@@ -342,8 +342,10 @@ export async function generateCube(
       const linG = decodedAxis[greenIndex] as number
       const gbLow = blueLow || (checkLow && green <= lowThreshold)
       const gbHigh = blueHigh || (checkHigh && green >= highThreshold)
-      const syGB = sy1 * linG + sy2 * linB
-      const camIreGB = sy1 * green + sy2 * blue
+      const syG = sy1 * linG
+      const syB = sy2 * linB
+      const camIreG = sy1 * green
+      const camIreB = sy2 * blue
 
       for (let redIndex = 0; redIndex < size; redIndex += 1) {
         const red = axis[redIndex] as number
@@ -358,7 +360,8 @@ export async function generateCube(
 
         let value: number
         if (isCameraIre) {
-          value = (sy0 * red + camIreGB) * 100
+          // Keep left-to-right (r + g) + b order so IEEE-754 rounding matches Python's np.dot.
+          value = (sy0 * red + camIreG + camIreB) * 100
         } else if (needsTargetIre) {
           let tr = m0 * linR + m1 * linG + m2 * linB
           let tg = m3 * linR + m4 * linG + m5 * linB
@@ -375,7 +378,7 @@ export async function generateCube(
           hasEncoded = true
           value = (ty0 * encR + ty1 * encG + ty2 * encB) * 100
         } else {
-          const luminance = sy0 * linR + syGB
+          const luminance = sy0 * linR + syG + syB
           value = Math.log2((luminance > 1e-6 ? luminance : 1e-6) / 0.18)
         }
 
