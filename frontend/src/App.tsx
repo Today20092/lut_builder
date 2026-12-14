@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react"
 import { Effect } from "effect"
-import { RotateCcw } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldGroup, FieldLabel, FieldTitle } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/native-select"
 import { RadioGroupItem } from "@/components/ui/radio-group"
 import { toast } from "@/components/ui/toast"
@@ -39,7 +37,7 @@ import { browserInterpretations, browserProfiles, browserTargets } from "./lutEn
 import { NewLut } from "./NewLut"
 import { defaultFilenameTemplate, outputFilename } from "./outputFilename"
 import { PaletteEditor, type PalettePreview } from "./PaletteEditor"
-import { RadioChoice, RadioChoices } from "./RadioChoices"
+import { RadioChoices } from "./RadioChoices"
 import { ReferencePreview } from "./ReferencePreview"
 import { SessionProblem, SessionStatusLine } from "./SessionFeedback"
 import { LibraryProblem, LoadSetup, SaveSetup } from "./SetupLibrary"
@@ -381,8 +379,8 @@ export function App() {
               onRestore={setupReplacement.restore}
             />
           </WorkspacePanel>
-          <WorkspacePanel value="configuration">
-            <div id="configuration" className="workspace-settings-core scroll-mt-6">
+          <WorkspacePanel value="camera">
+            <div id="camera" className="workspace-settings-core scroll-mt-6">
               <Card className="workspace-settings-section">
                 <CardHeader>
                   <CardTitle>
@@ -415,106 +413,6 @@ export function App() {
                       onChange={(target) => patchSetup({ target })}
                       options={catalog.targets.map((value) => ({ value, label: value }))}
                     />
-                  </FieldGroup>
-                </CardContent>
-              </Card>
-              <Card className="workspace-settings-section" role="region" aria-label="Output settings">
-                <CardHeader>
-                  <CardTitle>
-                    <h3>LUT output</h3>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <FieldGroup className="grid gap-4 sm:grid-cols-2">
-                    <Field>
-                      <ChoiceField
-                        label="Cube size"
-                        value={String(setup.cube_size)}
-                        onChange={(value) => patchSetup({ cube_size: Number(value) })}
-                        options={[17, 33, 65].map((size) => ({ value: String(size), label: `${size}³` }))}
-                      />
-                      <p className="text-xs text-muted-foreground">
-                        Larger is more precise, but makes a bigger file that some devices cannot load.
-                      </p>
-                    </Field>
-                    <div className="grid content-start gap-2">
-                      <label className="flex items-center gap-2 text-sm font-medium">
-                        <Checkbox
-                          checked={setup.monochrome}
-                          disabled={setup.fill_mode || Boolean(setup.imported_lut)}
-                          onCheckedChange={(checked) => patchSetup({ monochrome: checked === true })}
-                        />
-                        Monochrome base
-                      </label>
-                      <p className="text-xs text-muted-foreground">
-                        {setup.imported_lut
-                          ? "Off, because the imported look sets the image color."
-                          : setup.fill_mode
-                            ? "Not used in Fill mode, where every exposure has a color."
-                            : "Shows the image outside your bands in gray."}
-                      </p>
-                    </div>
-                    <RadioChoices
-                      value={setup.legal_range ? "legal" : "full"}
-                      onChange={(value) => patchSetup({ legal_range: value === "legal" })}
-                      className="grid gap-3 sm:col-span-2"
-                    >
-                      <legend className="mb-2 text-sm font-medium">LUT output range</legend>
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        {([false, true] as const).map((legal) => (
-                          <RadioChoice
-                            key={String(legal)}
-                            value={legal ? "legal" : "full"}
-                            disabled={Boolean(setup.imported_lut)}
-                            className={`items-start gap-3 rounded-lg p-3 has-checked:bg-transparent ${setup.legal_range === legal ? "border-foreground bg-muted has-checked:bg-muted" : ""}`}
-                          >
-                            <span className="grid gap-1">
-                              <span className="text-sm font-medium">{legal ? "Video / Legal" : "Full / Data"}</span>
-                              <span className="text-xs text-muted-foreground">
-                                {legal
-                                  ? "Packs output into 64–940 (10-bit). Use only when your LUT destination requires it."
-                                  : "Uses the full 0–1 output range. Tool default; keep unless your LUT destination requires video levels."}
-                              </span>
-                            </span>
-                          </RadioChoice>
-                        ))}
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        Match the device applying the LUT. Camera HDMI and monitor input levels are separate.{" "}
-                        <HelpLink
-                          className="underline"
-                          href={`${import.meta.env.BASE_URL}docs/controls/#choosing-output-range`}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          Output range help
-                        </HelpLink>
-                      </p>
-                    </RadioChoices>
-                    <div className="grid max-w-2xl gap-2 text-sm sm:col-span-2">
-                      <label className="grid gap-1 font-medium">
-                        Output filename template
-                        <Input
-                          aria-label="Output filename template"
-                          className={fieldClass}
-                          value={setup.output}
-                          onChange={(e) => patchSetup({ output: e.target.value })}
-                        />
-                      </label>
-                      <p className="text-xs text-muted-foreground">
-                        Use %inputgamma%, %targetgamma%, and %id%, or type a fixed name. The ID changes with your setup.
-                      </p>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="justify-self-start"
-                        onClick={() => patchSetup({ output: defaultFilenameTemplate })}
-                      >
-                        <RotateCcw data-icon="inline-start" aria-hidden="true" />
-                        Use automatic filename
-                      </Button>
-                    </div>
                   </FieldGroup>
                 </CardContent>
               </Card>
@@ -613,6 +511,23 @@ export function App() {
                     </div>
                   </Field>
                 )}
+                {!setup.fill_mode && (
+                  <div className="grid gap-2">
+                    <label className="flex items-center gap-2 text-sm font-medium">
+                      <Checkbox
+                        checked={setup.monochrome}
+                        disabled={Boolean(setup.imported_lut)}
+                        onCheckedChange={(checked) => patchSetup({ monochrome: checked === true })}
+                      />
+                      Monochrome base
+                    </label>
+                    <p className="text-xs text-muted-foreground">
+                      {setup.imported_lut
+                        ? "Off, because the imported look sets the image color."
+                        : "Shows the image outside your bands in gray."}
+                    </p>
+                  </div>
+                )}
                 {setup.band_mode === "stops" && (
                   <>
                     <div className="grid gap-2">
@@ -661,7 +576,7 @@ export function App() {
               onPreview={setPalettePreview}
             />
           </WorkspacePanel>
-          <WorkspacePanel value="configuration">
+          <WorkspacePanel value="camera">
             <Card className="workspace-settings-section" role="region" aria-label="Recorded-signal limit warnings">
               <CardHeader>
                 <CardTitle>
@@ -747,6 +662,7 @@ export function App() {
               hasPaletteDraft={Boolean(palettePreview)}
               minimum={graphMinimum}
               maximum={graphMaximum}
+              onOutputChange={patchSetup}
               onCameraSettings={() => patchSetup({ profile: "Panasonic V-Log", cube_size: 33, legal_range: false })}
             />
           </WorkspacePanel>

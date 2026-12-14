@@ -45,9 +45,7 @@ export function ExportHandoff({
             Use V-Log, 33³ and full range
           </Button>
           <p>Changing camera keeps your bands. Review their exposure thresholds.</p>
-          {setup.imported_lut && (
-            <p>Remove or replace the imported look in Settings before changing its camera input.</p>
-          )}
+          {setup.imported_lut && <p>Remove or replace the imported look in Camera before changing its camera input.</p>}
         </div>
       )}
     </section>

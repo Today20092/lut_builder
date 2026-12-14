@@ -44,13 +44,13 @@ LUT Builder makes a `.cube` file that colors your camera's log image by exposure
 1. [Open LUT Builder](https://today20092.github.io/lut_builder/) and choose the log profile you record in and your display color space.
 2. Choose an exposure preset, then **Start editing**.
 3. Adjust the bands and colors in **Edit**. See them on a sample photo in **Preview**.
-4. Choose **Export LUT**, then **Download LUT**. Pick a cube size your camera or monitor accepts.
+4. Open **Export**, pick a cube size your camera or monitor accepts, then choose **Download LUT**.
 5. Load the file where the camera's log signal arrives, and check it against a gray reference before you rely on it.
 
 The manual has a [full walkthrough](https://today20092.github.io/lut_builder/docs/first-lut/) and [loading steps for the Lumix S5IIX](https://today20092.github.io/lut_builder/docs/save-and-apply/#choose-a-download-format).
 
 > [!IMPORTANT]
-> Saved setups and palettes stay in the browser where you made them. They do not sync, and clearing browser storage can remove them. Use **Settings → Export setup file** to keep a backup.
+> Saved setups and palettes stay in the browser where you made them. They do not sync, and clearing browser storage can remove them. Use **Setups and help → Export setup file** to keep a backup.
 
 ## Use it on your phone
 

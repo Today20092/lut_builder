@@ -47,7 +47,7 @@ async function run(url, width, colorScheme) {
     page.viewportSize().width < 960
       ? page.getByRole("navigation", { name: "Mobile navigation" }).getByRole("button", { name, exact: true }).click()
       : page.getByRole("tab", { name, exact: true }).click()
-  for (const name of ["Presets", "Edit", "Preview", "Settings"]) {
+  for (const name of ["Camera", "Presets", "Edit", "Preview", "Export"]) {
     await open(name)
     await capture(page, `${tag}-${name.toLowerCase()}`)
     // Several bands exercise the numbered scale and swatches in the Edit captures.
@@ -80,8 +80,6 @@ async function run(url, width, colorScheme) {
         problems.push(`${tag}: focus did not return from enlarged preview`)
     }
   }
-  await page.getByRole("button", { name: "Export LUT" }).first().click()
-  await capture(page, `${tag}-export`)
   await context.close()
 }
 

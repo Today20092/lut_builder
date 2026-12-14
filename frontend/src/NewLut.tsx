@@ -61,8 +61,8 @@ export function NewLut({
   // Only someone coming from the editor has a setup to lose.
   const restoreNote = returning && (
     <p className="text-xs text-muted-foreground">
-      Starting replaces your current setup. Restore previous setup, in Settings, brings it back until you close the
-      page.
+      Starting replaces your current setup. Restore previous setup, in Setups and help, brings it back until you close
+      the page.
     </p>
   )
   return (
@@ -123,7 +123,7 @@ export function NewLut({
               options={targets.map((value) => ({ value, label: value }))}
             />
             <p className="text-sm text-muted-foreground">
-              Rec.709 suits most SDR monitors. You can change this and the cube size later in Settings.
+              Rec.709 suits most SDR monitors. You can change this later in Camera, and the cube size in Export.
             </p>
             <Button size="lg" disabled={busy} onClick={() => setStep(1)}>
               Choose exposure preset

@@ -1,5 +1,11 @@
-import { test, expect } from "@playwright/test"
+import { test, expect, type Page } from "@playwright/test"
 import AxeBuilder from "@axe-core/playwright"
+
+async function navigate(page: Page, name: string) {
+  if (page.viewportSize()!.width < 960)
+    await page.getByRole("navigation", { name: "Mobile navigation" }).getByRole("button", { name, exact: true }).click()
+  else await page.getByRole("tab", { name, exact: true }).click()
+}
 
 test("first visit creates a LUT and return visits resume it @checks", async ({ page }) => {
   await page.goto("./")
@@ -41,7 +47,7 @@ test("first visit creates a LUT and return visits resume it @checks", async ({ p
   await page.reload()
   await expect(page.locator(".workspace")).toBeVisible()
   await expect(page.getByRole("heading", { name: "Start with your camera" })).toHaveCount(0)
-  await page.getByRole("button", { name: "Export LUT", exact: true }).click()
+  await navigate(page, "Export")
   await page.getByRole("radio", { name: /^Lumix S5IIX/ }).check()
   await expect(page.getByRole("button", { name: "Download LUT", exact: true })).toBeEnabled()
   const downloading = page.waitForEvent("download")
@@ -75,7 +81,7 @@ test("starting over can be cancelled and incompatible camera exports are blocked
 }) => {
   await page.goto("./")
   await page.getByRole("button", { name: "Skip setup", exact: true }).click()
-  await page.getByRole("button", { name: "Export LUT", exact: true }).click()
+  await navigate(page, "Export")
   await page.getByRole("radio", { name: /^Lumix S5IIX/ }).check()
   await expect(page.getByRole("button", { name: "Download LUT", exact: true })).toBeDisabled()
   await page.screenshot({
@@ -84,22 +90,15 @@ test("starting over can be cancelled and incompatible camera exports are blocked
   })
   await page.getByRole("button", { name: "Use V-Log, 33³ and full range", exact: true }).click()
   await expect(page.getByRole("button", { name: "Download LUT", exact: true })).toBeEnabled()
-  await page.getByRole("button", { name: "Close Export LUT", exact: true }).click()
-  if (page.viewportSize()!.width < 960)
-    await page
-      .getByRole("navigation", { name: "Mobile navigation" })
-      .getByRole("button", { name: "Settings", exact: true })
-      .click()
-  else await page.getByRole("tab", { name: "Settings", exact: true }).click()
+  await page.getByRole("button", { name: "Setups and help", exact: true }).click()
   await page
     .getByRole("region", { name: "Workspace actions" })
     .getByRole("button", { name: "New LUT", exact: true })
     .click()
   await page.getByRole("button", { name: "Cancel", exact: true }).click()
-  await page.getByRole("button", { name: "Export LUT", exact: true }).click()
+  await expect(page.locator(".workspace")).toHaveAttribute("data-section", "export")
   await expect(page.getByRole("radio", { name: /^Lumix S5IIX/ })).toBeChecked()
-  await page.getByRole("button", { name: "Close Export LUT", exact: true }).click()
-  await expect(page.locator(".workspace")).toHaveAttribute("data-section", "configuration")
+  await page.getByRole("button", { name: "Setups and help", exact: true }).click()
   await page
     .getByRole("region", { name: "Workspace actions" })
     .getByRole("button", { name: "New LUT", exact: true })

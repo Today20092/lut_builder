@@ -57,8 +57,9 @@ try {
   // Python supplies a starting setup, so the workspace opens without the New LUT screen.
   await page.goto(url)
   await button("Add band").waitFor()
-  await navigateWorkspace(page, "Configure")
+  await navigateWorkspace(page, "Camera")
   await page.getByRole("combobox", { name: /^Camera/ }).selectOption("Panasonic V-Log")
+  await navigateWorkspace(page, "Export")
   await page.getByRole("group", { name: "Cube size", exact: true }).getByRole("button", { name: "17³" }).click()
   await page.getByLabel("Output filename template", { exact: true }).fill("Connected.cube")
   await navigateWorkspace(page, "Bands")

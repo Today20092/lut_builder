@@ -1690,14 +1690,14 @@ test("setup changes are recoverable, deletion is deliberate, and feedback stays 
   }
 })
 
-test("focusing stage band handles preserves the selected configuration panel", async () => {
+test("focusing stage band handles preserves the selected Camera panel", async () => {
   const container = document.createElement("div")
   document.body.append(container)
   const root = createRoot(container)
   try {
     await act(() => root.render(React.createElement(App)))
     const configure = [...container.querySelectorAll('[role="tab"]')].find((item) =>
-      item.textContent.includes("Settings"),
+      item.textContent.includes("Camera"),
     )
     await act(() => configure.click())
     assert.equal(configure.getAttribute("aria-selected"), "true")
@@ -1818,18 +1818,14 @@ test("browser-only app generates and downloads through a local worker without ba
     assert.ok(container.querySelector('[aria-label="Browser camera verification"]'))
     assert.ok(container.querySelector('[role="tablist"][aria-label="Editing sections"]'))
     assert.equal(container.querySelector('[role="tab"][data-selected]').textContent, "Edit")
-    const configurationTab = [...container.querySelectorAll('[role="tab"]')].find(
-      (tab) => tab.textContent === "Settings",
-    )
-    await act(() => configurationTab.click())
-    assert.equal(container.querySelector("#configuration").closest('[role="tabpanel"]').hidden, false)
+    const cameraTab = [...container.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent === "Camera")
+    await act(() => cameraTab.click())
+    assert.equal(container.querySelector("#camera").closest('[role="tabpanel"]').hidden, false)
     await act(() =>
-      configurationTab.dispatchEvent(
-        new window.KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Escape" }),
-      ),
+      cameraTab.dispatchEvent(new window.KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Escape" })),
     )
     assert.equal(
-      container.querySelector("#configuration").closest('[role="tabpanel"]').hidden,
+      container.querySelector("#camera").closest('[role="tabpanel"]').hidden,
       false,
       "Escape does not unexpectedly navigate away from a top-level destination",
     )

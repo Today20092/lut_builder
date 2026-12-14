@@ -9,7 +9,7 @@ description: Keep editable backups, understand local storage, and use the cube i
 Save the **cube** for the device applying the transformation and **setup JSON** for future edits. A cube cannot be imported as an editable setup.
 :::
 
-The **Export LUT** sheet shows the profile, target, cube size, and resolved output filename. Choose **Download LUT** to download a `.cube`. While the browser worker is generating, progress appears and **Cancel** can stop the job. Correct any validation error before trying again.
+The **Export** screen shows the profile, target, cube size, and resolved output filename. Choose **Download LUT** to download a `.cube`. While the browser worker is generating, progress appears and **Cancel** can stop the job. Correct any validation error before trying again.
 
 The download uses applied band colors. A palette draft must be accepted with **Use palette** first. A separate **Download checked .cube** action in camera verification retains the exact bytes used for that check; use it when you need that identity.
 
@@ -17,7 +17,7 @@ The browser controls the download folder and may append a suffix for a repeated 
 
 ## Choose a download format
 
-In **Export LUT**, **General .cube** uses your output settings and filename for
+In **Export**, **General .cube** uses your output settings and filename for
 monitors and editing software. Check the host's cube-size and range requirements,
 and feed it the selected camera log signal before any other viewing LUT or
 display conversion. Disable the diagnostic LUT for your final image unless false
@@ -51,7 +51,7 @@ JSON does not back up your entire saved-palette library, uploaded media, or an u
 
 ## Compose an imported look
 
-In **Settings**, choose **Import .cube LUT**. Confirm the actual camera input,
+In **Camera**, choose **Import .cube LUT**. Confirm the actual camera input,
 output primaries, output transfer and full/legal output range, then choose
 **Confirm and apply look**. For example: Panasonic V-Log / V-Gamut → Rec.709,
 gamma 2.2, full. This also selects source-camera IRE and turns monochrome off so the
@@ -83,7 +83,7 @@ before closing if restoration could not be saved.
 
 ## Session status and recovery
 
-The workspace saves your setup on this device. Open **Settings → Saved setups**
+The workspace saves your setup on this device. Open **Setups and help**
 to see its save status and **Restore previous setup** after a setup
 replacement. This recovery lasts for the current page session and is separate
 from band-edit undo. Camera media must be selected again after reopening.

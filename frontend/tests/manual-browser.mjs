@@ -93,7 +93,7 @@ try {
       await page.locator('link[rel="icon"][type="image/svg+xml"]').getAttribute("href"),
       new URL("favicon.svg", builder).pathname,
     )
-    await navigateWorkspace(page, "Settings")
+    await navigateWorkspace(page, "Setups")
     const help = page.getByRole("link", { name: /Help \/ Manual/ })
     await help.waitFor()
     if (process.env.MANUAL_EVIDENCE && width === 1280) {

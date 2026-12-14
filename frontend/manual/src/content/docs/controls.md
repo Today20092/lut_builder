@@ -5,12 +5,17 @@ description: What each configuration, band, graph, palette, and warning control 
 
 ## Finding your controls
 
-Use **Presets**, **Edit**, **Preview**, and **Settings** in the bottom navigation on
-a phone or side navigation on desktop. **Edit** contains **Bands** and **Palette**.
-**Preview** contains the photo illustration and camera verification. **Settings**
-contains camera, output, imported looks and saved setups. Frequently used choices
-stay visible; advanced settings and explanations expand in place. **Export LUT**
-opens from the header and uses **Close** to return.
+The screens are in the order you make a LUT: **Camera**, **Presets**, **Edit**, **Preview**
+and **Export**. They are in the bottom navigation on a phone and the side navigation on
+desktop, and **Next** in the header opens the following one.
+
+- **Camera** contains the recording and display choices, imported looks and signal warnings.
+- **Edit** contains **Bands** and **Palette**.
+- **Preview** contains the photo illustration and camera verification.
+- **Export** contains cube size, range, filename and the download.
+
+Saved setups, **New LUT** and the manual are in **Setups and help**, the menu button in
+the header. **Open** and **Save** on desktop open it too.
 
 **Presets** shows separate **IRE**, **Fill**, and **Stops** sections at every width,
 with a colored exposure-strip preview for each choice. Stops use a −7 to +7 scale;
@@ -30,9 +35,9 @@ other tasks use the full screen without the exposure stage above their controls.
 | --- | --- |
 | Camera recording | The input log decoder and camera gamut. Match both to the recording/export path. See [profiles](../profiles/). |
 | Target display | Rec.709 or SDR Rec.2020 diagnostic output. This is not the source gamut. |
-| LUT output | Groups cube size, base-image, range, and filename settings. All fields stay visible in Settings at every width. |
+| LUT output | Groups cube size, range, and filename settings. All fields stay visible in Export at every width. |
 | Cube size | 17³, 33³, or 65³ samples. Larger cubes better resolve narrow bands; host interpolation still softens boundaries. |
-| Monochrome base | Makes uncovered portions of the base image gray. Disabled in Fill because zones cover the image. |
+| Monochrome base | In **Edit → Bands**. Makes uncovered portions of the base image gray. Hidden in Fill because zones cover the image. |
 | Output range: Full / Data or Video / Legal | Full uses 0–1 (10-bit-equivalent codes 0–1023); Legal packs output into 64–940. Does not change input range or warning thresholds. Avoid a second legal-range conversion in the host. |
 | Output range help | Opens the guidance below for matching the device applying the LUT. |
 | Output filename template | `%inputgamma%`, `%targetgamma%`, and `%id%` expand to profile, target, and a settings-derived ID. A fixed name also works. |

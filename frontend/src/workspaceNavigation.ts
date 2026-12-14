@@ -23,18 +23,12 @@ export function useMobileWorkspace() {
   )
 }
 
-export type WorkspaceSection = "bands" | "palette" | "presets" | "media" | "configuration"
+const sections = ["camera", "presets", "bands", "palette", "media", "export"] as const
+export type WorkspaceSection = (typeof sections)[number]
 
 export function sectionFromHistory(state: unknown): WorkspaceSection | null {
   if (!state || typeof state !== "object" || !("lutBuilderSection" in state)) return null
-  const value = state.lutBuilderSection
-  return value === "bands" ||
-    value === "palette" ||
-    value === "presets" ||
-    value === "media" ||
-    value === "configuration"
-    ? value
-    : null
+  return sections.find((section) => section === state.lutBuilderSection) ?? null
 }
 
 export function useWorkspaceLocation() {

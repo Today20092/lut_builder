@@ -80,7 +80,7 @@
       "name": "Task navigation",
       "kind": "nav",
       "refersTo": "navigation",
-      "description": "Workspace task styling specimen. Desktop uses a vertical rail; phone uses a fixed five-column bottom bar with Bands, Palette, Presets, Media and More. Configure and Setups open from More; Export stays in the header.",
+      "description": "Workspace task styling specimen. Desktop uses a vertical rail; phone uses a fixed five-column bottom bar with Camera, Presets, Edit, Preview and Export, the order a LUT is made in. Setups and help opens from the header.",
       "html": "<nav class=\"ds-nav\" aria-label=\"Workbench sections\"><button class=\"ds-task\" aria-current=\"page\">Bands</button><button class=\"ds-task\">Palette</button></nav>",
       "css": ".ds-nav{display:flex;gap:.25rem;background:var(--sidebar);padding:.5rem}.ds-task{display:flex;align-items:center;justify-content:center;min-width:3.75rem;min-height:3.25rem;padding:.375rem;border:0;border-radius:.5rem;background:transparent;color:var(--muted-foreground);font:.75rem/1rem 'Roboto Variable',sans-serif;transition:background-color 160ms ease-out,color 160ms ease-out}.ds-task:hover,.ds-task[aria-current]{background:var(--accent);color:var(--foreground)}.ds-task[aria-current]{font-weight:650;outline:1px solid var(--border);outline-offset:-1px}.ds-task:focus-visible{outline:2px solid var(--foreground);outline-offset:2px}@media(prefers-reduced-motion:reduce){.ds-task{transition:none}}"
     },

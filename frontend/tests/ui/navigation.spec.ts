@@ -21,7 +21,7 @@ test("desktop navigation stays visible while scrolling @checks", async ({ page }
   const tabs = page.getByRole("tablist", { name: "Editing sections" })
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(100)
-  for (const name of ["Presets", "Edit", "Preview", "Settings"]) {
+  for (const name of ["Camera", "Presets", "Edit", "Preview", "Export"]) {
     await expect(tabs.getByRole("tab", { name, exact: true })).toBeInViewport({ ratio: 1 })
   }
   expect((await tabs.boundingBox())!.y).toBeGreaterThanOrEqual(
@@ -33,8 +33,11 @@ test("desktop navigation stays visible while scrolling @checks", async ({ page }
 })
 
 test("settings choices retain their dimensions and text weight when selected @checks", async ({ page }) => {
-  await navigate(page, "Settings")
-  for (const name of ["Target display", "Cube size"]) {
+  for (const [screen, name] of [
+    ["Camera", "Target display"],
+    ["Export", "Cube size"],
+  ] as const) {
+    await navigate(page, screen)
     const buttons = page.getByRole("group", { name, exact: true }).getByRole("button")
     await expect(buttons.first()).toBeVisible()
     const measure = () =>
@@ -52,20 +55,13 @@ test("settings choices retain their dimensions and text weight when selected @ch
   }
 })
 
-test("settings sections expose controls without nested disclosures @checks", async ({ page }) => {
-  await navigate(page, "Settings")
-  const settings = page.getByRole("tabpanel", { name: "Settings", exact: true })
+test("camera and export sections expose controls without nested disclosures @checks", async ({ page }) => {
+  await navigate(page, "Camera")
+  const settings = page.getByRole("tabpanel", { name: "Camera", exact: true })
   await expect(settings.locator("details")).toHaveCount(0)
-  for (const name of [
-    "Camera and display",
-    "LUT output",
-    "Imported creative LUT",
-    "Recorded-signal limit warnings",
-    "Saved setups",
-  ]) {
+  for (const name of ["Camera and display", "Imported creative LUT", "Recorded-signal limit warnings"]) {
     await expect(settings.getByRole("heading", { name, exact: true })).toBeVisible()
   }
-  await expect(settings.getByRole("textbox", { name: "Output filename template", exact: true })).toBeVisible()
   const importing = settings.getByRole("button", { name: "Import .cube LUT", exact: true })
   expect((await importing.boundingBox())!.height).toBeGreaterThanOrEqual(44)
   await expect(settings.getByLabel("Import .cube LUT", { exact: true })).toHaveAttribute("tabindex", "-1")
@@ -84,28 +80,45 @@ test("settings sections expose controls without nested disclosures @checks", asy
     .screenshot({ path: test.info().outputPath("creative-lut-import.png") })
   await page.addStyleTag({ content: "html { font-size: 125% !important; }" })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  await expect(settings.getByRole("textbox", { name: "Output filename template", exact: true })).toBeVisible()
+  await navigate(page, "Export")
+  const output = page.getByRole("tabpanel", { name: "Export", exact: true })
+  await expect(output.locator("details")).toHaveCount(0)
+  await expect(output.getByRole("heading", { name: "LUT output", exact: true })).toBeVisible()
+  await expect(output.getByRole("textbox", { name: "Output filename template", exact: true })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
+test("Next follows the order a LUT is made in @checks", async ({ page }) => {
+  await navigate(page, "Camera")
+  for (const name of ["Presets", "Edit", "Preview", "Export"]) {
+    await page.getByRole("button", { name: `Next: ${name}`, exact: true }).click()
+    await expect(page.getByRole("heading", { name, exact: true, level: 2 })).toBeFocused()
+  }
+  await expect(page.getByRole("button", { name: /^Next:/ })).toHaveCount(0)
+  // Download is the last action, so it stays in view without scrolling past the settings.
+  if (page.viewportSize()!.height >= 640)
+    await expect(page.getByRole("button", { name: "Download LUT", exact: true })).toBeInViewport({ ratio: 1 })
 })
 
 test("header opens and saves setups, and starts a new LUT @checks", async ({ page }) => {
-  test.skip(page.viewportSize()!.width < 960, "Phones reach these actions in Settings")
+  test.skip(page.viewportSize()!.width < 960, "Phones reach these actions in Setups and help")
   const actions = page.getByRole("group", { name: "Setup", exact: true })
   await actions.getByRole("button", { name: "Open setup", exact: true }).click()
   await expect(page.getByRole("combobox", { name: "Saved setup in this browser", exact: true })).toBeFocused()
-  await navigate(page, "Edit")
+  await page.keyboard.press("Escape")
   await actions.getByRole("button", { name: "Save setup", exact: true }).click()
   await expect(page.getByRole("textbox", { name: "Setup name", exact: true })).toBeFocused()
+  await page.keyboard.press("Escape")
   await actions.getByRole("button", { name: "New LUT", exact: true }).click()
   await expect(page.getByRole("button", { name: /Choose exposure preset/ })).toBeVisible()
 })
 
-test("export choices keep the sheet geometry stable @checks", async ({ page }) => {
+test("export choices keep their dimensions @checks", async ({ page }) => {
   await navigate(page, "Presets")
   await page.getByRole("button", { name: "Use Three-band Exposure", exact: true }).click()
-  await page.getByRole("button", { name: "Export LUT", exact: true }).click()
-  const sheet = page.getByRole("dialog", { name: "Export LUT", exact: true })
-  const initial = (await sheet.boundingBox())!
-  const choices = sheet.locator(".workspace-radio-choice")
+  await navigate(page, "Export")
+  const output = page.getByRole("tabpanel", { name: "Export", exact: true })
+  const choices = output.locator(".workspace-radio-choice")
   const measureChoices = () =>
     choices.evaluateAll((elements) =>
       elements.map((element) => {
@@ -115,29 +128,26 @@ test("export choices keep the sheet geometry stable @checks", async ({ page }) =
     )
   const initialChoices = await measureChoices()
   for (const name of [/Lumix S5IIX/, /General .cube/]) {
-    await sheet.getByRole("radio", { name }).check()
-    const current = (await sheet.boundingBox())!
+    await output.getByRole("radio", { name }).check()
     expect(await measureChoices()).toEqual(initialChoices)
-    for (const dimension of ["x", "y", "width", "height"] as const) {
-      expect(current[dimension], dimension).toBeCloseTo(initial[dimension], 0)
-    }
   }
   await page.screenshot({ path: `test-results/export-stable-${test.info().project.name}.png` })
 })
 
-test("four destinations and inline settings preserve context @checks", async ({ page }) => {
+test("five destinations and inline settings preserve context @checks", async ({ page }) => {
   const mobile = page.viewportSize()!.width < 960
   const navigation = mobile
     ? page.getByRole("navigation", { name: "Mobile navigation" })
     : page.getByRole("tablist", { name: "Editing sections" })
   expect(await navigation.getByRole(mobile ? "button" : "tab").allTextContents()).toEqual([
+    "Camera",
     "Presets",
     "Edit",
     "Preview",
-    "Settings",
+    "Export",
   ])
-  await navigate(page, "Settings")
-  await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible()
+  await navigate(page, "Camera")
+  await expect(page.getByRole("heading", { name: "Camera", exact: true })).toBeVisible()
   await expect(page.getByRole("button", { name: /^Back/ })).toHaveCount(0)
   await expect(page.getByRole("button", { name: "Import .cube LUT", exact: true })).toBeVisible()
   await expect(page.getByRole("heading", { name: "Imported creative LUT", exact: true })).toBeVisible()
@@ -165,7 +175,7 @@ test("four destinations and inline settings preserve context @checks", async ({ 
   await page.getByRole("group", { name: "Edit tools" }).getByRole("button", { name: "Palette", exact: true }).click()
   await expect(page.locator(".workspace")).toHaveAttribute("data-section", "palette")
   expect((await tools.boundingBox())!.y).toBeCloseTo(toolsTop, 0)
-  await navigate(page, "Settings")
+  await navigate(page, "Camera")
   await expect(page.getByRole("button", { name: "Import .cube LUT", exact: true })).toBeVisible()
   await page.goBack()
   await expect(page.locator(".workspace")).toHaveAttribute("data-section", "palette")
@@ -290,16 +300,14 @@ test("export recovery opens the preserved palette draft @checks", async ({ page 
   await page.getByRole("button", { name: "Customize gradient", exact: true }).click()
   await page.getByLabel("Color hue value", { exact: true }).fill("150")
   await page.getByLabel("Color hue value", { exact: true }).press("Enter")
-  await navigate(page, "Settings")
-  await page.getByRole("button", { name: "Export LUT", exact: true }).click()
+  await navigate(page, "Export")
   await page.getByRole("button", { name: "Review palette", exact: true }).click()
-  await expect(page.getByRole("dialog", { name: "Export LUT", exact: true })).not.toBeVisible()
   await expect(page.locator(".workspace")).toHaveAttribute("data-section", "palette")
   await expect(page.getByLabel("Color hue value", { exact: true })).toBeVisible()
 })
 
-test("export and import sheets dismiss with browser Back and restore focus @checks", async ({ page }) => {
-  await navigate(page, "Settings")
+test("setup and import sheets dismiss with browser Back and restore focus @checks", async ({ page }) => {
+  await navigate(page, "Camera")
 
   const input = page.getByLabel("Import .cube LUT", { exact: true })
   const importButton = page.getByRole("button", { name: "Import .cube LUT", exact: true })
@@ -316,7 +324,7 @@ test("export and import sheets dismiss with browser Back and restore focus @chec
   await page.goBack()
   await expect(confirmation).not.toBeVisible()
   await expect(importButton).toBeFocused()
-  await expect(page.locator(".workspace")).toHaveAttribute("data-section", "configuration")
+  await expect(page.locator(".workspace")).toHaveAttribute("data-section", "camera")
   await input.setInputFiles({
     name: "test.cube",
     mimeType: "text/plain",
@@ -326,24 +334,23 @@ test("export and import sheets dismiss with browser Back and restore focus @chec
   await page.getByRole("button", { name: "Confirm and apply look", exact: true }).click()
   await expect(confirmation).not.toBeVisible()
   await expect(page.getByRole("button", { name: "Remove imported look", exact: true })).toBeVisible()
-  await expect(page.getByRole("group", { name: "Cube size", exact: true })).toBeVisible()
   await page.evaluate(() => window.scrollTo(0, 250))
-  const trigger = page.getByRole("button", { name: "Export LUT", exact: true })
+  const trigger = page.getByRole("button", { name: "Setups and help", exact: true })
   await trigger.focus()
   const before = await page.evaluate(() => window.scrollY)
   await trigger.press("Enter")
-  const sheet = page.getByRole("dialog", { name: "Export LUT", exact: true })
+  const sheet = page.getByRole("dialog", { name: "Setups and help", exact: true })
   await expect(sheet).toBeVisible()
-  await page.screenshot({ path: `test-results/export-sheet-${test.info().project.name}.png` })
+  await page.screenshot({ path: `test-results/setups-sheet-${test.info().project.name}.png` })
   expect(
     (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations,
   ).toEqual([])
-  await page.getByRole("button", { name: "Close Export LUT", exact: true }).click()
+  await page.getByRole("button", { name: "Close Setups and help", exact: true }).click()
   await expect(sheet).not.toBeVisible()
   await expect(trigger).toBeFocused()
   expect(await page.evaluate(() => window.scrollY)).toBeCloseTo(before, 0)
   await trigger.click()
   await page.keyboard.press("Escape")
   await expect(sheet).not.toBeVisible()
-  await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Camera", exact: true })).toBeVisible()
 })

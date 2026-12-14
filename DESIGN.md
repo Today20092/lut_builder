@@ -166,9 +166,11 @@ safe-area padding. At 960px and above, its grid is a 7rem task rail, a flexible
 preview stage, and a 24–29rem adjustment column. Stage padding is 2rem vertically
 and `clamp(1rem, 2vw, 2.5rem)` horizontally.
 
-Four destinations provide Presets, Edit, Preview and Settings at every width.
-Below 960px they form a fixed bottom navigation with safe-area padding. Edit
-contains a Bands / Palette switch; Export LUT opens a sheet from the top header.
+Five destinations follow the order someone makes a LUT: Camera, Presets, Edit, Preview
+and Export, at every width. Below 960px they form a fixed bottom navigation with
+safe-area padding. Edit contains a Bands / Palette switch. The header's primary button
+is Next, which names and opens the following destination; Export has none, so Download
+LUT is the one primary action there. Setups and help opens a sheet from the header.
 Content reserves `calc(5.5rem + env(safe-area-inset-bottom))` below its flow.
 
 The phone stage scrolls with the page. Bands keeps its editable graph and selected
@@ -178,8 +180,8 @@ Imported-look phone previews show their comparison in place of the editable grap
 Only the selected band appears in the phone band editor. Swatch, hexadecimal color,
 position and width stay directly available. Band modes, shared widths and movement
 increments remain visible. Graph view and saved palettes expand inline; recorded-signal
-warnings, imported looks and saved setup loading stay directly available in Settings.
-Main destinations have no Back action. Import confirmation and export use shared
+warnings and imported looks stay directly available in Camera.
+Main destinations have no Back action. Import confirmation and Setups and help use shared
 modal sheets with a visible Close action, Escape and browser Back dismissal.
 
 Primary phone panel fields and buttons use a 3rem (48px) minimum height; bottom
@@ -192,9 +194,9 @@ when adding controls.
 ## Elevation & Depth
 
 Tonal surfaces and fine dividers provide the workspace structure. The stage and
-editing panels remove shadows, rounded card framing and outer borders. Settings
-uses separate, subtly bordered surfaces for Camera and display, LUT output,
-Imported creative LUT, Recorded-signal limit warnings and Saved setups.
+editing panels remove shadows, rounded card framing and outer borders. Camera
+uses separate, subtly bordered surfaces for Camera and display, Imported creative LUT
+and Recorded-signal limit warnings.
 Standalone shared cards use a subtle foreground ring; controls use focus
 rings. Slider thumbs retain contrasting white/dark outlines for visibility over
 the color track. Floating controls may retain their shared component elevation.
@@ -210,9 +212,10 @@ contain small bordered color swatches; colors retain their actual artifact value
 
 ### Interaction language — required for workspace changes
 
-- Destination names are Presets, Edit, Preview, Settings, in that order at every
-  width. Screen headings use the same names. Media is content within Preview.
-- Peer destinations use the persistent navigation only. Do not add inline
+- Destination names are Camera, Presets, Edit, Preview, Export, in that order at every
+  width: the order someone makes a LUT in. Put a control on the screen where its decision
+  is made (cube size, range and filename belong to Export, Monochrome base to Edit). Screen headings use the same names. Media is content within Preview.
+- Peer destinations use the persistent navigation and the header's Next button only. Do not add inline
   “view result”, “return”, or “back” links between them. Back is reserved for a
   real nested screen; sheets use Close and restore their opening context.
 - Use shared shadcn controls: Button for actions, ToggleGroup for local modes,
@@ -253,13 +256,13 @@ Labeled SVG icons stack above task labels. Active tasks gain a muted surface,
 foreground text and an inset border outline. Selection keeps the same text weight
 and control dimensions. Hover changes color and
 background over 160ms ease-out; reduced motion removes that transition. Desktop
-navigation is vertical; phone navigation uses the same four fixed destinations.
-Settings contains camera/output settings, imported looks and saved setups.
+navigation is vertical; phone navigation uses the same five fixed destinations.
+Phones shorten Next: Presets to Next and keep the full accessible name.
 
 ### Cards / Containers
 
 Shared cards group content with spacing and a subtle ring. Workspace top-level
-editing panels flatten those cards into the adjustment column. Settings groups
+editing panels flatten those cards into the adjustment column. Camera and Export groups
 keep their headings and controls visible, including filenames and signal warnings.
 Longer guidance links to the manual. Creative LUT import uses an upload button;
 its native file input stays hidden and confirmation dismissal restores button focus.
@@ -282,11 +285,11 @@ Standard and Detailed choices reuse the existing arrangements. Apply feedback
 uses a temporary shadcn toast above mobile navigation; Bands provides editing and
 undo. Desktop uses the same visible, explained preset browser.
 
-Settings includes Saved setups and workspace actions: New LUT, Help / Manual
-and Report an issue. External destinations retain link semantics, show an
+Setups and help holds Saved setups and workspace actions: New LUT, Help / Manual
+and Report an issue. Desktop Open and Save open the same sheet at their field. External destinations retain link semantics, show an
 external-link icon, and explain the new tab in their accessible name.
 
-Routine autosave and setup-restoration details belong in Settings → Saved setups, including
+Routine autosave and setup-restoration details belong in Setups and help, including
 Restore previous setup. Editing screens do not repeat that footer. Storage
 failures retain visible recovery controls where they occur.
 
@@ -308,12 +311,13 @@ New visitors enter a two-step, full-page setup: camera/log and display color spa
 then an explained exposure preset with a real band-strip preview. The same neutral
 surfaces, Roboto typography and shared controls carry this flow. Steps announce
 their heading to keyboard and screen-reader users. Continue editing skips setup;
-New LUT is available in the desktop header and Settings. Valid saved work
+New LUT is available in the desktop header and Setups and help. Valid saved work
 resumes immediately. Starting a new LUT retains the existing setup for recovery.
 
 Export offers General .cube and Lumix S5IIX as download formats and keeps
-compatibility feedback visible. Its sheet keeps stable dimensions when switching
-formats; loading instructions live in the manual.
+compatibility feedback visible. Its order is download format, output settings, summary,
+then Download LUT, which stays in view. Format choices keep their dimensions when
+switching; loading instructions live in the manual.
 The S5IIX option requires Panasonic V-Log input, at most 33³ and full range.
 General .cube serves monitors and editing software using the configured output
 settings and filename.

@@ -180,7 +180,7 @@ export function BrowserVerification({ setup }: { setup: Setup }) {
     [isVideo && !frame, "Choose a frame from the inspected interval."],
     [isVideo && !videoReady, "Confirm the matrix, signal range, chroma location and bit depth."],
     [!interpretation.transfer || !interpretation.gamut, "Choose the source transfer function and gamut."],
-    [mismatch, `Match the source to ${setup.profile}, or change the camera in Settings.`],
+    [mismatch, `Match the source to ${setup.profile}, or change it in Camera.`],
     [!isVideo && !rangeConfirmed, "Confirm the RGB code values."],
     [!interpretation.confirmed, "Confirm the source details."],
   ]

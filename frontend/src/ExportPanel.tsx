@@ -9,6 +9,7 @@ import { destinationFilename, exportCompatibility } from "./exportDestination"
 import { ExportHandoff } from "./ExportHandoff"
 import { BandStrip } from "./ExposurePreview"
 import { HelpLink } from "./HelpLink"
+import { OutputSettings } from "./OutputSettings"
 import type { useLutExport } from "./useLutExport"
 import type { SetupProblem } from "./useSetupPreview"
 
@@ -21,6 +22,7 @@ export function ExportPanel({
   hasPaletteDraft,
   minimum,
   maximum,
+  onOutputChange,
   onCameraSettings,
 }: {
   setup: Setup
@@ -29,6 +31,7 @@ export function ExportPanel({
   hasPaletteDraft: boolean
   minimum: number
   maximum: number
+  onOutputChange: (changes: Partial<Setup>) => void
   onCameraSettings: () => void
 }) {
   const { browserOnly, destination, status, downloaded, isGenerating, generate } = lutExport
@@ -42,7 +45,8 @@ export function ExportPanel({
             onDestination={lutExport.setDestination}
             onCameraSettings={onCameraSettings}
           />
-          <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+          <OutputSettings setup={setup} onChange={onOutputChange} />
+          <span className="mt-4 text-xs font-medium uppercase tracking-wider text-muted-foreground">
             Output · {setup.cube_size}³ .cube
           </span>
           <output className="break-all font-mono text-sm" aria-label="Output filename preview">
@@ -98,8 +102,8 @@ export function ExportPanel({
           )}
           {browserOnly && (
             <p className="text-xs text-muted-foreground">
-              Generated on this device. To keep an editable backup, use Settings → Export setup file; browser storage
-              does not sync and may be cleared.
+              Generated on this device. To keep an editable backup, open Setups and help → Export setup file; browser
+              storage does not sync and may be cleared.
             </p>
           )}
           {problem && (
@@ -149,7 +153,7 @@ export function ExportPanel({
 export function CancelGeneration({ lutExport }: { lutExport: LutExport }) {
   if (!lutExport.browserOnly || !lutExport.isGenerating) return null
   return (
-    <Button type="button" variant="outline" onClick={lutExport.cancel}>
+    <Button type="button" variant="outline" className="workspace-cancel" onClick={lutExport.cancel}>
       <X data-icon="inline-start" aria-hidden="true" />
       Cancel generation
     </Button>

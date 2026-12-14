@@ -24,23 +24,18 @@ test.beforeEach(async ({ page }) => {
 })
 
 async function panel(page: Page, name: string) {
-  const sheet = page.getByRole("dialog", { name: "Export LUT", exact: true })
+  const sheet = page.getByRole("dialog", { name: "Setups and help", exact: true })
   if (await sheet.isVisible()) {
-    if (name === "Export") return
-    await page.getByRole("button", { name: "Close Export LUT", exact: true }).click()
+    if (name === "Setups") return
+    await page.getByRole("button", { name: "Close Setups and help", exact: true }).click()
     await expect(sheet).not.toBeVisible()
   }
-  if (name === "Export") {
-    await page.getByRole("button", { name: "Export LUT", exact: true }).click()
+  if (name === "Setups") {
+    await page.getByRole("button", { name: "Setups and help", exact: true }).click()
+    await expect(page.getByRole("region", { name: "Saved setups", exact: true })).toBeVisible()
     return
   }
-  const destination = ["Bands", "Palette"].includes(name)
-    ? "Edit"
-    : ["Configure", "Setups"].includes(name)
-      ? "Settings"
-      : name === "Media"
-        ? "Preview"
-        : name
+  const destination = ["Bands", "Palette"].includes(name) ? "Edit" : name === "Media" ? "Preview" : name
   if (page.viewportSize()!.width < 960) {
     await page
       .getByRole("navigation", { name: "Mobile navigation" })
@@ -52,16 +47,10 @@ async function panel(page: Page, name: string) {
   }
   if (["Bands", "Palette"].includes(name))
     await page.getByRole("group", { name: "Edit tools" }).getByRole("button", { name, exact: true }).click()
-  if (name === "Setups") await expect(page.getByRole("region", { name: "Saved setups", exact: true })).toBeVisible()
-  if (name === "Configure")
-    await expect(page.getByRole("button", { name: /^(Import|Replace) \.cube LUT$/ })).toBeVisible()
+  if (name === "Camera") await expect(page.getByRole("button", { name: /^(Import|Replace) \.cube LUT$/ })).toBeVisible()
 }
 
 async function disclosure(page: Page, title: string) {
-  if (title === "Output settings") {
-    await expect(page.getByRole("group", { name: "Cube size", exact: true })).toBeVisible()
-    return
-  }
   if (title === "Recorded-signal limit warnings") {
     await expect(page.getByRole("checkbox", { name: "Low recorded-signal warning", exact: true })).toBeVisible()
     return
@@ -106,8 +95,7 @@ async function accessible(page: Page) {
       palette: "Palette",
       presets: "Presets",
       media: "Media",
-      configuration: "Configure",
-      files: "Setups",
+      camera: "Camera",
       export: "Export",
     } as Record<string, string>
   )[section!]
@@ -179,9 +167,8 @@ async function accessible(page: Page) {
   ).toEqual([])
 }
 
-test("configuration help opens by tap and fields keep a single control surface @checks", async ({ page }) => {
-  await panel(page, "Configure")
-  await disclosure(page, "Output settings")
+test("camera field keeps a single control surface @checks", async ({ page }) => {
+  await panel(page, "Camera")
   const camera = page.getByLabel("Camera recording", { exact: true })
   await expect(camera).toBeVisible()
   const field = await camera.evaluate((element) => {
@@ -197,17 +184,6 @@ test("configuration help opens by tap and fields keep a single control surface @
   expect(field.height).toBeGreaterThanOrEqual(page.viewportSize()!.width < 960 ? 48 : 40)
   expect(field.width).toBeCloseTo(field.wrapperWidth, 0)
   expect(field.wrapperBorder).toBe("0px")
-  const help = page.getByRole("button", { name: "About cube size", exact: true })
-  await help.click()
-  await expect(page.getByText("Higher cube sizes sample the transform more precisely", { exact: false })).toBeVisible()
-  const result = await new AxeBuilder({ page })
-    .include('[data-slot="popover-content"]')
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze()
-  expect(result.violations).toEqual([])
-  await page.keyboard.press("Escape")
-  await expect(help).toBeFocused()
-  await expect(page.getByText("Higher cube sizes sample the transform more precisely", { exact: false })).toBeHidden()
   await expect(camera).toHaveValue("Sony S-Log3")
 })
 
@@ -243,12 +219,12 @@ test("frequent choices stay visible and numeric graph preferences preserve valid
   await expect(range).toHaveAttribute("aria-invalid", "true")
   await range.press("Escape")
   await expect(range).toHaveValue("20")
-  await panel(page, "Configure")
+  await panel(page, "Export")
   const sizes = page.getByRole("group", { name: "Cube size", exact: true })
   await sizes.getByRole("button", { name: "17³", exact: true }).click()
   await expect(sizes.getByRole("button", { name: "17³", exact: true })).toHaveAttribute("aria-pressed", "true")
   await expect(page.getByRole("combobox", { name: /^Cube size/ })).toHaveCount(0)
-  await expect(page.getByRole("region", { name: "Saved setups", exact: true })).toBeVisible()
+  await panel(page, "Setups")
   await expect(page.getByRole("button", { name: "Import setup file", exact: true })).toBeVisible()
   await panel(page, "Export")
   await page.getByRole("radio", { name: /^General .cube/ }).check()
@@ -271,7 +247,7 @@ test("enlarged phone text keeps navigation reachable without sideways scrolling 
   test.skip(page.viewportSize()!.width >= 960, "Phone navigation contract")
   for (const width of [320, page.viewportSize()!.width]) {
     await enlargeText(page, 32, width)
-    for (const name of ["Settings", "Edit", "Palette", "Presets", "Media", "Settings"]) {
+    for (const name of ["Camera", "Edit", "Palette", "Presets", "Media", "Export"]) {
       await panel(page, name)
       await page.evaluate(
         () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
@@ -297,13 +273,13 @@ test("enlarged phone text keeps navigation reachable without sideways scrolling 
   }
 })
 
-test("enlarged phone text keeps the app name, Export and pinned scale intact @checks", async ({ page }) => {
+test("enlarged phone text keeps the app name, Next and pinned scale intact @checks", async ({ page }) => {
   test.skip(page.viewportSize()!.width >= 960, "Phone header contract")
   const { width: projectWidth, height } = page.viewportSize()!
   const header = page.locator(".workspace-header")
   const stage = page.locator(".workspace-stage")
   const title = header.getByRole("heading", { name: "LUT Builder", exact: true })
-  const exportButton = header.getByRole("button", { name: "Export LUT", exact: true })
+  const nextButton = header.getByRole("button", { name: "Next: Preview", exact: true })
   for (const width of [320, projectWidth]) {
     // Both sides of the point where the header stacks and the scale stops pinning.
     for (const rootSize of [16, width / 18.1, width / 17.9, width / 17, 32]) {
@@ -326,11 +302,11 @@ test("enlarged phone text keeps the app name, Export and pinned scale intact @ch
             clips.push(box.tagName)
         }
         if (text.left < 0 || text.right > innerWidth) clips.push("viewport")
-        if (text.right > action.left && text.bottom > action.top) clips.push("Export")
+        if (text.right > action.left && text.bottom > action.top) clips.push("Next")
         return clips
       })
       expect(clipped, `${state}: app name is clipped or covered`).toEqual([])
-      await expect(exportButton, state).toBeInViewport({ ratio: 1 })
+      await expect(nextButton, state).toBeInViewport({ ratio: 1 })
       expect(await page.evaluate(() => document.documentElement.scrollWidth), state).toBeLessThanOrEqual(width)
       if (rootSize === 32)
         await page.screenshot({ path: `test-results/enlarged-header-${width}-${test.info().project.name}.png` })
@@ -348,18 +324,18 @@ test("enlarged phone text keeps the app name, Export and pinned scale intact @ch
     }
   }
   await page.evaluate(() => window.scrollTo(0, 0))
-  await exportButton.click()
-  await expect(page.getByRole("dialog", { name: "Export LUT", exact: true })).toBeVisible()
+  await nextButton.click()
+  await expect(page.locator(".workspace")).toHaveAttribute("data-section", "media")
 })
 
 test("disclosures, palette layout and keyboard controls @checks", async ({ page }) => {
   for (const title of ["Save and reuse palettes"]) {
-    await panel(page, title === "Output settings" ? "Configure" : "Palette")
+    await panel(page, "Palette")
     if (page.viewportSize()!.width < 960) {
       await disclosure(page, title)
       await expect(
-        page.getByRole(title === "Output settings" ? "combobox" : "textbox", {
-          name: title === "Output settings" ? /^Cube size/ : "Palette name",
+        page.getByRole("textbox", {
+          name: "Palette name",
         }),
       ).toBeVisible()
       continue
@@ -420,13 +396,10 @@ test("disclosures, palette layout and keyboard controls @checks", async ({ page 
 
 test("accessibility in default, expanded and invalid states @checks", async ({ page }) => {
   test.slow() // Ten full accessibility scans.
-  for (const name of ["Bands", "Palette", "Presets", "Media", "Configure", "Setups", "Export"]) {
+  for (const name of ["Bands", "Palette", "Presets", "Media", "Camera", "Export"]) {
     await panel(page, name)
     await accessible(page)
   }
-  await panel(page, "Configure")
-  await disclosure(page, "Output settings")
-  await accessible(page)
   await panel(page, "Palette")
   await page.getByRole("button", { name: "Customize gradient", exact: true }).click()
   await disclosure(page, "Save and reuse palettes")
@@ -515,7 +488,7 @@ test("band editor keeps the exact fields and confirms removal @checks", async ({
 })
 
 test("exposure scale reflects recorded-signal warning toggles @checks", async ({ page }) => {
-  await panel(page, "Configure")
+  await panel(page, "Camera")
   const scale = page.getByRole("group", { name: /^Editable exposure graph/ })
   for (const limit of ["Low", "High"]) {
     await disclosure(page, "Recorded-signal limit warnings")
@@ -528,7 +501,7 @@ test("exposure scale reflects recorded-signal warning toggles @checks", async ({
     await toggle.check()
     if (page.viewportSize()!.width < 960) await panel(page, "Bands")
     await expect(indicator).toBeVisible()
-    await panel(page, "Configure")
+    await panel(page, "Camera")
   }
   if (page.viewportSize()!.width < 960) await panel(page, "Bands")
   const low = await scale.getByText("Low signal", { exact: true }).boundingBox()
@@ -536,7 +509,7 @@ test("exposure scale reflects recorded-signal warning toggles @checks", async ({
   expect(low!.y).toBe(high!.y)
   expect(low!.x).toBeLessThan(high!.x)
   await scale.screenshot({ path: `../.scratch/signal-preview-${test.info().project.name}.png` })
-  await panel(page, "Configure")
+  await panel(page, "Camera")
   await disclosure(page, "Recorded-signal limit warnings")
   await page.getByRole("checkbox", { name: "Low recorded-signal warning", exact: true }).uncheck()
   if (page.viewportSize()!.width < 960) await panel(page, "Bands")
@@ -628,7 +601,7 @@ test("output summary shares the committed preview and shows ranges without hex c
   })
   await expect(ranges).toContainText("to")
   await expect(ranges).not.toContainText("#")
-  await panel(page, "Configure")
+  await panel(page, "Camera")
   await disclosure(page, "Recorded-signal limit warnings")
   for (const limit of ["Low", "High"])
     await page.getByRole("checkbox", { name: `${limit} recorded-signal warning`, exact: true }).check()
@@ -707,7 +680,7 @@ test("mode choices explain themselves and routine recovery stays in Setups @chec
 test("complete presets lead into editable bands and undo without changing configuration @checks", async ({ page }) => {
   const initial = await bandSwatches(page).count()
   expect(initial).toBe(1)
-  await panel(page, "Configure")
+  await panel(page, "Camera")
   const camera = page.getByLabel("Camera recording", { exact: false })
   await camera.selectOption("Panasonic V-Log")
   const cameraBefore = await camera.inputValue()
@@ -786,7 +759,7 @@ test("phone graph supports touch editing and page scrolling @checks", async ({ p
 
 test("settings actions are reachable and preset feedback floats above navigation @checks", async ({ page }) => {
   if (page.viewportSize()!.width >= 960) await page.setViewportSize({ width: 390, height: 900 })
-  await panel(page, "Configure")
+  await panel(page, "Setups")
   const menu = page.getByRole("region", { name: "Workspace actions" })
   const rows = menu.locator(":scope > button, :scope > a")
   await expect(rows).toHaveCount(3)
@@ -842,17 +815,15 @@ test("settings actions are reachable and preset feedback floats above navigation
 test("phone destinations keep inline controls and direct access @checks", async ({ page }) => {
   test.skip(page.viewportSize()!.width >= 960, "Phone navigation only")
   const navigation = page.getByRole("navigation", { name: "Mobile navigation" })
-  await expect(navigation.getByRole("button")).toHaveCount(4)
+  await expect(navigation.getByRole("button")).toHaveCount(5)
   await expect(page.locator(".workspace-stage")).toHaveCSS("position", "sticky")
-  for (const name of ["Presets", "Media", "Configure", "Setups", "Export"]) {
+  for (const name of ["Camera", "Presets", "Media", "Export", "Setups"]) {
     await panel(page, name)
     await expect(page.getByRole("region", { name: "Exposure workspace", exact: true })).not.toBeVisible()
     await expect(page.getByRole("button", { name: "Collapse", exact: true })).toHaveCount(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   }
-  await panel(page, "Configure")
-  await disclosure(page, "Output settings")
-  await expect(page.getByRole("group", { name: "Cube size", exact: true })).toBeVisible()
+  await panel(page, "Camera")
   await disclosure(page, "Recorded-signal limit warnings")
   await expect(page.getByRole("combobox", { name: /^Camera recording/ })).toBeVisible()
 
@@ -904,14 +875,14 @@ test("selected band, panels, session restore and keyboard remain usable @checks"
   const position = page.getByRole("textbox", { name: "Band 2 position (stops)", exact: true })
   await position.fill("0.75")
   await position.press("Enter")
-  await panel(page, "Configure")
+  await panel(page, "Camera")
   const configured =
     page.viewportSize()!.width < 960
       ? page.locator("#workspace-screen-title")
-      : page.getByRole("tab", { name: "Settings", exact: true })
+      : page.getByRole("tab", { name: "Camera", exact: true })
   await configured.press("Escape")
   if (page.viewportSize()!.width >= 960) await expect(configured).toBeFocused()
-  await expect(page.locator(".workspace")).toHaveAttribute("data-section", "configuration")
+  await expect(page.locator(".workspace")).toHaveAttribute("data-section", "camera")
   await panel(page, "Bands")
   await expect(position).toHaveValue("0.75")
   if (page.viewportSize()!.width < 960) {
@@ -1005,12 +976,12 @@ test("confirmed imported look edits, compares and exports portably without chang
   // A constant, deliberately non-gray creative transform is independent of the
   // implementation's parser/math. Browser integration proves the actual download.
   const cube = constantLookCube
-  await panel(page, "Configure")
-  await disclosure(page, "Output settings")
+  await panel(page, "Export")
   await page
     .getByRole("group", { name: "Cube size", exact: true })
     .getByRole("button", { name: "17³", exact: true })
     .click()
+  await panel(page, "Camera")
 
   await page.getByLabel("Import .cube LUT", { exact: true }).setInputFiles({
     name: "constant-look.cube",
@@ -1024,7 +995,9 @@ test("confirmed imported look edits, compares and exports portably without chang
   await expect(page.getByRole("combobox", { name: /^Camera recording/ })).toBeDisabled()
   for (const choice of await page.getByRole("group", { name: "Target display", exact: true }).getByRole("button").all())
     await expect(choice).toBeDisabled()
+  await panel(page, "Export")
   await expect(page.getByRole("radio", { name: /^Full \/ Data/ })).toBeDisabled()
+  await panel(page, "Bands")
   await expect(page.getByRole("checkbox", { name: "Monochrome base", exact: true })).toBeDisabled()
   const comparison = page.getByRole("region", { name: "Imported look comparison", exact: true })
   if (page.viewportSize()!.width < 960) await panel(page, "Bands")
@@ -1086,9 +1059,8 @@ test("confirmed imported look edits, compares and exports portably without chang
 
 test("open configuration and imported draft survive responsive resizing @checks", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
-  await panel(page, "Configure")
-  await disclosure(page, "Output settings")
-  const output = page.getByRole("region", { name: "Output settings", exact: true })
+  await panel(page, "Camera")
+  const camera = page.getByRole("combobox", { name: /^Camera recording/ })
   await page.getByLabel("Import .cube LUT", { exact: true }).setInputFiles({
     name: "draft.cube",
     mimeType: "text/plain",
@@ -1098,7 +1070,7 @@ test("open configuration and imported draft survive responsive resizing @checks"
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(page.getByRole("combobox", { name: /^LUT camera input/ })).toHaveValue("Panasonic V-Log")
   await page.setViewportSize({ width: 1280, height: 900 })
-  await expect(output).toBeVisible()
+  await expect(camera).toBeVisible()
   await expect(page.getByRole("combobox", { name: /^LUT camera input/ })).toHaveValue("Panasonic V-Log")
   await expect(page.getByRole("button", { name: "Confirm and apply look", exact: true })).toBeVisible()
   await page.getByRole("button", { name: "Close Confirm imported LUT", exact: true }).click()

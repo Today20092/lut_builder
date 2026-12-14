@@ -660,7 +660,7 @@ export function PaletteEditor({
           )}
           <p className="text-xs text-muted-foreground">
             Saving stores this draft, not the bands. To keep the applied band colors, save or export your setup in
-            Settings.
+            Setups and help.
           </p>
         </div>
       </WorkspaceTask>
