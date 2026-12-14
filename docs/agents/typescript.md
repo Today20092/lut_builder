@@ -6,6 +6,12 @@ The frontend verification commands remain in [AGENTS.md](../../AGENTS.md).
 Use Effect 4.1.5 as the standard. Consult current Effect 4 documentation before
 using its APIs; Effect 3 examples are not a substitute.
 
+Before using an unfamiliar Effect API, read its source in
+`frontend/node_modules/effect/src`.
+
+Use the `typescript-best-practices` skill when reading or editing `.ts` or `.tsx`
+files. These repository conventions take priority over it.
+
 - Use `Schema` at untrusted JSON boundaries and `Data.TaggedError` for failures
   shown to users.
 - Wrap Promise APIs with `Effect.tryPromise` and callback APIs, including workers
