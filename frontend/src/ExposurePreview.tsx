@@ -1,7 +1,8 @@
 import { PreviewDialog } from "./PreviewDialog"
-import { Check } from "lucide-react"
+import { ArrowLeft, ArrowRight, Check, Expand } from "lucide-react"
 import { useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
+import { bandRange, formatBandRange } from "./bandScale"
 import { exposureReferenceValue, type Setup } from "./editor"
 import type { PalettePreview } from "./PaletteEditor"
 import { isTypingTarget } from "./keyboard"
@@ -29,12 +30,7 @@ export function BandStrip({
       className={`${expanded ? "h-40" : "h-10"} w-full rounded border bg-muted`}
     >
       {setup.bands.map((band, index) => {
-        const left = position(
-          setup.fill_mode ? (index === 0 ? minimum : setup.bands[index - 1].stop) : band.stop - band.width,
-        )
-        const right = position(
-          setup.fill_mode ? (index === setup.bands.length - 1 ? maximum : band.stop) : band.stop + band.width,
-        )
+        const [left, right] = bandRange(setup, index).map(position)
         return (
           <rect
             key={index}
@@ -123,7 +119,8 @@ export function ExposurePreview({
     <div
       tabIndex={0}
       role="group"
-      className="sticky top-0 z-40 grid gap-2 border-b bg-card p-3 shadow-sm"
+      className="exposure-preview"
+      data-draft={preview ? true : undefined}
       aria-label="Persistent exposure preview"
       onKeyDown={(event) => {
         if (
@@ -145,42 +142,44 @@ export function ExposurePreview({
         }
       }}
     >
-      <button
-        ref={trigger}
-        type="button"
-        aria-haspopup="dialog"
-        className="grid gap-1 rounded text-left"
-        onClick={() => setExpanded(true)}
-      >
-        <span className="sr-only">Expand exposure preview</span>
-        <span className="flex flex-wrap justify-between gap-x-3 text-xs">
-          <span className="font-semibold" role="status">
-            {label}
-          </span>
-          <span className="text-muted-foreground">Tap to expand</span>
-        </span>
-        <BandStrip setup={displayed} minimum={minimum} maximum={maximum} />
-        <span className="flex justify-between text-[11px] text-muted-foreground">
-          <span>
-            {minimum} {unit}
-          </span>
-          <span>
-            {unit === "stops" ? "0 = reference" : `${exposureReferenceValue(setup).toFixed(1)} = neutral reference`}
-          </span>
-          <span>
-            {maximum} {unit}
-          </span>
-        </span>
-      </button>
-      {(setup.low_signal_warning || setup.high_signal_warning) && warnings}
+      <p role="status" className={preview ? "text-sm font-semibold" : "sr-only"}>
+        {label}
+      </p>
       {preview && (
-        <p className="text-xs text-muted-foreground">
-          {preview.valid
-            ? "Draft only · current bands and downloads are unchanged."
-            : "Correct the invalid color before using this palette."}
-        </p>
+        <>
+          <BandStrip setup={displayed} minimum={minimum} maximum={maximum} />
+          {(setup.low_signal_warning || setup.high_signal_warning) && warnings}
+          <p className="text-xs text-muted-foreground">
+            {preview.valid
+              ? "Draft only · current bands and downloads are unchanged."
+              : "Correct the invalid color before using this palette."}
+          </p>
+          {actions}
+        </>
       )}
-      {actions}
+      <div className="exposure-caption">
+        <span>
+          <ArrowLeft aria-hidden="true" />
+          Shadows
+        </span>
+        <span>{unit === "stops" ? "0" : `${exposureReferenceValue(setup).toFixed(1)} IRE`} = Middle gray</span>
+        <span>
+          Highlights
+          <ArrowRight aria-hidden="true" />
+        </span>
+        <Button
+          ref={trigger}
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-haspopup="dialog"
+          aria-label="Expand exposure preview"
+          title="Expand exposure preview"
+          onClick={() => setExpanded(true)}
+        >
+          <Expand aria-hidden="true" />
+        </Button>
+      </div>
       <PreviewDialog
         open={expanded}
         onClose={() => setExpanded(false)}
@@ -205,13 +204,7 @@ export function ExposurePreview({
               <span aria-hidden="true" className="size-5 rounded border" style={{ backgroundColor: band.color }} />
               <span>Band {index + 1}</span>
               <span className="font-mono">{band.color}</span>
-              <span className="text-xs text-muted-foreground">
-                {displayed.fill_mode
-                  ? index === displayed.bands.length - 1
-                    ? "Fills the rest"
-                    : `Until ${band.stop} ${unit}`
-                  : `${band.stop} ${unit} · width ${Number((band.width * 2).toFixed(6))}`}
-              </span>
+              <span className="text-xs text-muted-foreground">{formatBandRange(displayed, index)}</span>
             </li>
           ))}
         </ul>

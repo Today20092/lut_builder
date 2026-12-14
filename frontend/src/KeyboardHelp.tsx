@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
+import { Keyboard } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "@/components/ui/dialog"
 import { Kbd } from "@/components/ui/kbd"
@@ -44,8 +45,17 @@ export function KeyboardHelp({ canUndo, onUndo }: { canUndo: boolean; onUndo: ()
 
   return (
     <>
-      <Button ref={trigger} type="button" variant="outline" aria-keyshortcuts="Shift+/" onClick={open}>
-        Keyboard shortcuts (?)
+      <Button
+        ref={trigger}
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-keyshortcuts="Shift+/"
+        aria-label="Keyboard shortcuts (?)"
+        title="Keyboard shortcuts (?)"
+        onClick={open}
+      >
+        <Keyboard aria-hidden="true" />
       </Button>
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
         <DialogPopup

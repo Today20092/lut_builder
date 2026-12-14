@@ -1,12 +1,7 @@
-import { useContext, type ReactNode } from "react"
+import { type ReactNode } from "react"
 import { ChevronRight, Settings2, type LucideIcon } from "lucide-react"
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { cn } from "@/lib/utils"
-import { WorkspaceNavigation } from "./workspaceNavigation"
-
-export function WorkspaceActionText({ desktop, mobile }: { desktop: string; mobile: string }) {
-  return <>{useContext(WorkspaceNavigation).mobile ? mobile : desktop}</>
-}
 
 /** Routine options expand in place on every screen size. */
 export function WorkspaceTask({

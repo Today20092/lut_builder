@@ -54,7 +54,9 @@ const bundle = await build({
   platform: "node",
   stdin: {
     contents: `
-      export { App, ColorPicker, ExposureGraph, LutImagePreview } from "./src/App.tsx";
+      export { App, LutImagePreview } from "./src/App.tsx";
+      export { ColorPicker } from "./src/ColorPicker.tsx";
+      export { ExposureGraph } from "./src/ExposureGraph.tsx";
       export { BrowserVerification } from "./src/BrowserVerification.tsx";
       export { tailwindPalette } from "./src/tailwindPalette.ts";
       export { outputFilename, defaultFilenameTemplate } from "./src/outputFilename.ts";
@@ -580,14 +582,13 @@ test("exposure graph dispatches keyboard and pointer edits without intercepting 
   const handle = container.querySelector("[aria-label='Band 1 center'][aria-valuetext='0 stops']")
   const rightEdge = container.querySelector("[aria-label='Resize right edge of band 1']")
   assert.equal(scale.children.length, 15)
-  assert.equal(graph.querySelectorAll("[data-scale-guide]").length, 1)
+  assert.equal(graph.querySelectorAll("[data-scale-guide]").length, 15)
   assert.equal(handle.textContent, "")
-  assert.equal(scale.firstElementChild.textContent.trim(), "-7")
-  assert.equal(scale.lastElementChild.textContent.trim(), "+7")
-  assert.match(container.textContent, /Exposure · stops from reference/)
-  assert.match(container.textContent, /Range -7 to 7 stops/)
-  assert.match(container.textContent, /Band 1 · center 0 stops · total width 0.6 stops · boundaries -0.3 to 0.3 stops/)
-  assert.match(container.querySelector("[data-scale-guide='0']").className, /border-l-2/)
+  assert.equal(scale.firstElementChild.textContent, "−7")
+  assert.equal(scale.lastElementChild.textContent, "+7")
+  assert.equal(container.querySelector("[data-selected]").textContent, "1", "the selected band is numbered")
+  assert.equal(container.querySelector("[data-scale-guide='0']").style.left, "50%")
+  assert.equal(scale.children[7].style.left, "50%", "tick labels share the guide positions")
   graph.getBoundingClientRect = () => ({ left: 0, width: 100 })
 
   await act(() =>
@@ -939,13 +940,10 @@ test("custom palettes draft, persist, reload, and reach generation without chang
     await click(button("Choose a palette"))
     const persistent = field("Persistent exposure preview")
     const previewColors = () =>
-      [...persistent.querySelectorAll("svg:first-of-type rect")]
+      [...persistent.querySelectorAll("[aria-label='Exposure band coverage'] rect")]
         .slice(0, initial.bands.length)
         .map((rect) => rect.getAttribute("fill"))
-    assert.deepEqual(
-      previewColors(),
-      initial.bands.map((band) => band.color),
-    )
+    assert.deepEqual(previewColors(), [], "without a draft the editable scale is the preview")
     await click(container.querySelector('[data-palette="Reference emphasis"]'))
     const oceanPreview = previewColors()
     assert.notDeepEqual(
@@ -955,10 +953,8 @@ test("custom palettes draft, persist, reload, and reach generation without chang
     assert.match(persistent.textContent, /Previewing Reference emphasis/)
     assert.deepEqual((await generate()).bands, initial.bands)
     await click(button("Cancel"))
-    assert.deepEqual(
-      previewColors(),
-      initial.bands.map((band) => band.color),
-    )
+    assert.deepEqual(previewColors(), [])
+    assert.match(persistent.textContent, /Current exposure bands/)
     assert.equal(button("Undo last band edit").disabled, true)
     await click(container.querySelector('[data-palette="Reference emphasis"]'))
     await click(button("Use palette"))
@@ -1282,9 +1278,13 @@ test("band editing preserves valid generation data, selection, and one-step reco
     await act(() => root.render(React.createElement(App)))
     await act(() => new Promise((resolve) => setTimeout(resolve, 300)))
     assert.equal(field("Band 1 total width (stops)").value, "0.6")
-    const table = container.querySelector('table[aria-label="Band colors and positions"]')
-    assert.equal(table.querySelectorAll("thead th").length, 3)
-    assert.equal(table.querySelector("thead th").textContent, "Color")
+    const readout = () => container.querySelector("output[aria-live]").textContent
+    assert.equal(readout(), "Band 1 · −0.3 to +0.3 stops")
+    assert.equal(field("Band 2 position (stops)"), null, "only the selected band is editable")
+    assert.equal(field("Select band 1").getAttribute("aria-pressed"), "true")
+    await click(field("Select band 2"))
+    assert.equal(field("Band 2 position (stops)").value, "1")
+    await click(field("Select band 1"))
     await click(radioLabel("Video / Legal"))
     assert.equal((await generate()).legal_range, true)
     await click(radioLabel("Full / Data"))
@@ -1331,11 +1331,12 @@ test("band editing preserves valid generation data, selection, and one-step reco
     assert.equal(requests.filter(({ path }) => path === "/preview").at(-1).setup.output, defaultFilenameTemplate)
     assert.match((await generate()).output, /^Sony-S-Log3-Rec-709-[a-f0-9]{8}\.cube$/)
     assert.equal(field("Output filename template").value, defaultFilenameTemplate)
+    await click(field("Select band 1"))
     await type(field("Band 1 position (stops)"), "-")
     assert.equal((await generate()).bands[0].stop, 0)
     await type(field("Band 1 position (stops)"), "2.25")
     await key(field("Band 1 position (stops)"), "Enter")
-    assert.match(container.querySelector("output[aria-live]").textContent, /Band 2 · center 2.25/)
+    assert.equal(readout(), "Band 2 · +1.95 to +2.55 stops")
     await type(field("Band 2 total width (stops)"), "1.4")
     await key(field("Band 2 total width (stops)"), "Enter")
     assert.deepEqual((await generate()).bands[1], { stop: 2.25, width: 0.7, color: "#ffffff" })
@@ -1366,7 +1367,7 @@ test("band editing preserves valid generation data, selection, and one-step reco
     await click(field("Confirm remove band 2"))
     assert.equal((await generate()).bands.length, 1)
     await click(button("Undo last band edit"))
-    assert.match(container.querySelector("output[aria-live]").textContent, /Band 2 · center 2.5/)
+    assert.equal(readout(), "Band 2 · +2.2 to +2.8 stops")
     await click(button("Add band"))
     assert.equal((await generate()).bands.length, 3)
     await click(button("Undo last band edit"))
@@ -1386,6 +1387,7 @@ test("band editing preserves valid generation data, selection, and one-step reco
     assert.equal((await generate()).bands.length, 7)
     await click(button("Undo last band edit"))
     assert.equal((await generate()).bands.length, 2)
+    await click(field("Select band 2"))
     await type(field("Band 2 total width (stops)"), "-1")
     await key(field("Band 2 total width (stops)"), "Enter")
     assert.equal(field("Band 2 total width (stops)").value, "0.6")
@@ -1401,6 +1403,7 @@ test("band editing preserves valid generation data, selection, and one-step reco
     const modeRadio = container.querySelector('input[name="band-mode"][value="ire"]')
     await click(modeRadio)
     assert.equal(modeRadio.checked, true)
+    await click(field("Select band 1"))
     await type(field("Band 1 position (IRE)"), "101")
     await key(field("Band 1 position (IRE)"), "Enter")
     assert.equal(field("Band 1 position (IRE)").value, "10.3")

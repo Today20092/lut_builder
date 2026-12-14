@@ -31,7 +31,7 @@ Open **Output settings**. Select a cube size supported by your device: 33³ is a
 
 Choose **Stops** under **Exposure bands**. Zero means 18% scene-linear gray; +1 is twice that light, and −1 is half. This is not a rule that every subject should be exposed at zero.
 
-For a simple example, keep three bands and enter these values in the table. Remove unwanted bands with **Remove**, then **Confirm remove**. **Add band** creates another row.
+For a simple example, keep three bands and enter these values. Select each band by its number, then edit it in the panel beside the scale, or below the scale on a phone. The trash button removes the selected band after you confirm. **Add** creates another band.
 
 | Position (stops) | Total width | Color | Meaning you assign |
 | ---: | ---: | --- | --- |

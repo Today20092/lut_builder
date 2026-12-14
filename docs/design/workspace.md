@@ -20,14 +20,17 @@ sans typography. Keep the manual's separate `docs/DESIGN.md` intact.
 
 Compact product/header actions, a visible camera → display summary, a large
 labeled exposure scale, and selected-band editing directly beneath it on phone.
-Desktop has a task navigation rail, a wide preview stage and an adjustment column.
+Desktop has a task navigation rail, a wide numbered scale and a band inspector, with
+undo and the selected range in a bottom bar. Export is the one filled button.
 No dashboard, decorative metrics or mandatory media import.
 
 ## Visitor path and signature interaction
 
 Select a band on the scale or its numbered swatch, then adjust its color, position
-and width without losing the preview. Expand/collapse phone adjustments to inspect
-the scale. Configuration, presets, files, media and export are explicit panels
+and width without losing the preview. The inspector edits one band at a time. On
+phones the scale pins below the header; collapse the inspector to see more of it, and
+choosing a band number opens its fields again. The pin releases in short windows and
+at enlarged text sizes, where it would cover the fields. Configuration, presets, files, media and export are explicit panels
 that return to the same band selection. Escape returns to editing and restores
 the opening control's focus; native popovers/dialogs keep their own Escape first.
 

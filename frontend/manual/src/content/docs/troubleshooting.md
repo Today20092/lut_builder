@@ -27,7 +27,7 @@ New IRE selections measure camera-log encoded luma on a full-code-range percenta
 
 ## A band is missing or its edge looks soft
 
-Check its position, total width, overlap with a higher-position band, and warning overrides. An out-of-view band still exists; use its table row or expand the visible graph range. Very narrow bands can fall between cube samples. Try a supported larger cube or a wider band, then test the actual host's interpolation.
+Check its position, total width, overlap with a higher-position band, and warning overrides. An out-of-view band still exists; select its number to edit it, or expand the visible graph range. Very narrow bands can fall between cube samples. Try a supported larger cube or a wider band, then test the actual host's interpolation.
 
 Fill uses boundaries and covers every zone. Its width fields are intentionally absent. Applying a preset replaces both positions and colors; undo is one band edit deep.
 

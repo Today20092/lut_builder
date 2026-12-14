@@ -7,7 +7,7 @@ description: Edit without dragging and navigate the manual and builder with a ke
 Use the numeric band fields for precise positions and widths. Tab reaches controls; Enter or Space activates buttons. Escape closes the picker or discards a numeric draft.
 :::
 
-Use Tab and Shift+Tab to move through controls. Buttons activate with Enter or Space. Native selects, radios, and sliders keep their usual arrow-key behavior. Numeric table fields provide an alternative to graph dragging on a keyboard or touch device.
+Use Tab and Shift+Tab to move through controls. Buttons activate with Enter or Space. Native selects, radios, and sliders keep their usual arrow-key behavior. Numeric band fields provide an alternative to graph dragging on a keyboard or touch device.
 
 | Focus | Keys | Action |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ Use Tab and Shift+Tab to move through controls. Buttons activate with Enter or S
 | Graph edge | Arrows | Resize the edge by 0.1 half-width units. |
 | Graph control | Shift+Arrows | Adjust ten steps. |
 | Graph | Alt+Left / Alt+Right | Select the previous/next band. |
-| Graph | Delete / Backspace | Remove selected band immediately; Fill retains two colors. |
+| Graph | Delete / Backspace | Remove the selected band after confirmation; Fill retains two colors. |
 | Band number field | Enter / Escape | Commit / discard draft; blur commits valid input. |
 | Band number field | Up / Down, optionally Shift | Adjust one / ten steps. |
 | Gradient dot | Arrows / Shift+Arrows | Move one / ten steps. |
@@ -33,7 +33,7 @@ In **HSV triangle**, Tab reaches the hue ring. Arrow keys change hue by one degr
 Shift changes it by ten, and Home/End reach the red endpoint. Saturation and
 brightness also have numeric fields, so choosing a color never requires dragging.
 
-On touch screens, tap the numeric fields and swatches when a small drag handle is difficult to use. Scroll the table horizontally within its panel to reach the remaining columns. Export JSON before leaving the page if you need to keep the current setup.
+On touch screens, tap the numeric fields and swatches when a small drag handle is difficult to use. Tap the band heading to collapse or expand its fields. Export JSON before leaving the page if you need to keep the current setup.
 
 ## Navigate this manual
 

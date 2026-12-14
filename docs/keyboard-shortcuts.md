@@ -11,7 +11,7 @@ The local workspace and browser build share these controls. Open the visible
 | Graph edge | Arrow keys | Resize that edge by 0.1 half-width units. |
 | Graph edit control | Shift+Arrow | Adjust by ten normal steps. |
 | Graph | Alt+Left / Alt+Right | Select and focus the previous / next band, clamped at either end. |
-| Graph | Delete / Backspace | Remove the selected band immediately, then focus the nearest remaining band. |
+| Graph | Delete / Backspace | Remove the selected band after confirmation, then focus the nearest remaining band. |
 | Outside fields and open popups | Ctrl+Z / Cmd+Z | Undo the most recent band edit, including its prior selection. |
 | Band number field | Enter / Escape | Commit / discard the draft. Blur also commits valid input. |
 | Band number field | Up / Down, with optional Shift | Adjust by one / ten steps. |
