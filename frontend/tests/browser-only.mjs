@@ -155,6 +155,8 @@ try {
       .waitFor()
     // Actual keyboard activation after traversing from the first control.
     await panel("Camera")
+    // The app focuses the screen title one frame after the switch; let that land first.
+    await page.locator("#workspace-screen-title:focus").waitFor()
     await page.getByRole("combobox", { name: /^Camera/ }).focus()
     await page.keyboard.press("Tab")
     assert.equal(
