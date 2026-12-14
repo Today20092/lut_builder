@@ -121,15 +121,15 @@ def test_select_vfr_nonzero_pts_adjacent_end_and_cleanup(tmp_path):
         ).stdout
         session = server.videos.get(source)
         assert (session.root / "source.raw").read_bytes() == sequential[2304:3456]
-        for index, time in [(1, "1/10"), (2, "3/10"), (3, "3/5")]:
+        for index, frame_time in [(1, "1/10"), (2, "3/10"), (3, "3/5")]:
             status, selected = call(
                 url, token, "video/frame", {"source_id": source, "index": index}
             )
             assert status == 200, selected
-            assert selected["frame"]["relative_time"] == time
-        for time in ["0.60001", "-1", "NaN", "1/0"]:
+            assert selected["frame"]["relative_time"] == frame_time
+        for frame_time in ["0.60001", "-1", "NaN", "1/0"]:
             status, error = call(
-                url, token, "video/frame", {"source_id": source, "time": time}
+                url, token, "video/frame", {"source_id": source, "time": frame_time}
             )
             assert status == 400, error
         assert call(url, token, "video/cancel", {"source_id": source})[0] == 200
