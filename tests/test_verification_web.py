@@ -270,7 +270,8 @@ def test_partial_upload_times_out_and_releases_verification_slot(
     ) as connection:
         connection.sendall(
             (
-                "POST /verify HTTP/1.0\r\nContent-Type: application/json\r\n"
+                f"POST /verify HTTP/1.0\r\nHost: {urlsplit(url).netloc}\r\n"
+                "Content-Type: application/json\r\n"
                 f"X-LUT-Builder-Token: {token}\r\nContent-Length: 100\r\n\r\n{{"
             ).encode()
         )

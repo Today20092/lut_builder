@@ -87,7 +87,7 @@ def safe_output_name(value: object) -> str:
     basename = (
         str(value or DEFAULT_SETUP["output"]).replace("\\", "/").rsplit("/", 1)[-1]
     )
-    stem = basename.rsplit(".", 1)[0]
+    stem = re.sub(r"\.cube\Z", "", basename, flags=re.IGNORECASE)
     stem = re.sub(r"[^A-Za-z0-9_-]+", "_", stem).strip("_-") or "lut"
     return f"{stem}.cube"
 
@@ -331,6 +331,21 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
     token = ""
     videos: VideoStore
     verification: VerificationSession
+    server: "WorkspaceServer"
+
+    def parse_request(self) -> bool:
+        if not super().parse_request():
+            return False
+        # Loopback binding does not stop DNS rebinding: a hostile name can resolve
+        # to 127.0.0.1 and read the launch token as same-origin content.
+        port = self.server.server_port
+        if self.headers.get("Host", "").lower() in {
+            f"127.0.0.1:{port}",
+            f"localhost:{port}",
+        }:
+            return True
+        self.send_error(403, "Open the workspace at its 127.0.0.1 address")
+        return False
 
     def do_GET(self) -> None:
         request_path = unquote(urlsplit(self.path).path)

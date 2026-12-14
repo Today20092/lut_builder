@@ -2,6 +2,7 @@
 
 import http.client
 import json
+import os
 import shutil
 import subprocess
 import threading
@@ -368,3 +369,65 @@ def test_invalid_media_and_processing_deadline_cleanup(
         server.shutdown()
         server.server_close()
         thread.join()
+
+
+@pytest.mark.parametrize(
+    "side_data",
+    [
+        "Dolby Vision RPU Data",
+        "Dolby Vision Metadata",
+        "HDR Dynamic Metadata SMPTE2094-40 (HDR10+)",
+    ],
+)
+def test_dynamic_hdr_frame_side_data_is_rejected(monkeypatch, side_data):
+    from lut_builder import video
+
+    facts = {"width": 16, "height": 16, "pix_fmt": "yuv420p10le"}
+    stream = {
+        **facts,
+        "index": 0,
+        "codec_type": "video",
+        "codec_name": "hevc",
+        "time_base": "1/60",
+    }
+    frame = {**facts, "pts": 0, "side_data_list": [{"side_data_type": side_data}]}
+
+    def probed(self, tool, args, **kwargs):
+        if args == ["-version"]:
+            return b"fake version"
+        result = (
+            {"frames": [frame]} if "-show_frames" in args else {"streams": [stream]}
+        )
+        return json.dumps(result).encode()
+
+    monkeypatch.setattr(shutil, "which", lambda tool: tool)
+    monkeypatch.setattr(video.VideoSession, "run", probed)
+    session = video.VideoSession()
+    try:
+        with pytest.raises(ValueError, match="Dolby Vision is unsupported"):
+            session.probe()
+    finally:
+        session.cancel()
+
+
+def test_undeletable_files_do_not_block_the_next_video(monkeypatch):
+    from lut_builder import video
+
+    def locked(*args, **kwargs):
+        raise PermissionError("file is in use")
+
+    store = video.VideoStore()
+    try:
+        session = store.get(store.start()["source_id"])
+        (session.root / "input").write_bytes(b"held open by another process")
+        with monkeypatch.context() as patch:
+            patch.setattr(os, "unlink", locked)
+            with pytest.raises(ValueError, match="cancelled"), session.operation():
+                store.cancel(session.id)  # The running operation owns cleanup.
+            store.cancel(session.id)  # Idle and expiry cleanup take this path.
+            assert session.root.exists()
+            assert store.start()["source_id"] != session.id
+        session.cancel()
+        assert not session.root.exists()
+    finally:
+        store.close()

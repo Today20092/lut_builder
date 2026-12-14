@@ -1,3 +1,4 @@
+import http.client
 import json
 import re
 import threading
@@ -8,7 +9,63 @@ import numpy as np
 import pytest
 
 from lut_builder.setup import LutSetup, map_exposure
-from lut_builder.web import create_server
+from lut_builder.web import create_server, safe_output_name
+
+
+@pytest.mark.parametrize(
+    "name,expected",
+    [
+        ("look v1.2", "look_v1_2.cube"),
+        ("look v1.2.CUBE", "look_v1_2.cube"),
+        ("../folder\\look.cube", "look.cube"),
+        (".cube", "lut.cube"),
+    ],
+)
+def test_output_name_strips_only_the_cube_extension(name, expected):
+    assert safe_output_name(name) == expected
+
+
+def test_only_loopback_hosts_reach_the_workspace():
+    server, url, token = create_server()
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    port = server.server_port
+
+    def status(host, path, method="GET"):
+        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        try:
+            headers = {"X-LUT-Builder-Token": token, "Content-Type": "application/json"}
+            connection.putrequest(method, path, skip_host=True)
+            if host is not None:
+                connection.putheader("Host", host)
+            for item in headers.items():
+                connection.putheader(*item)
+            connection.putheader("Content-Length", "0" if method == "GET" else "2")
+            connection.endheaders(None if method == "GET" else b"{}")
+            response = connection.getresponse()
+            return response.status, token in response.read().decode()
+        finally:
+            connection.close()
+
+    try:
+        for host in (f"127.0.0.1:{port}", f"localhost:{port}", f"LOCALHOST:{port}"):
+            assert status(host, "/") == (200, True)
+            assert status(host, "/preview", "POST")[0] == 200
+        for host in (
+            None,
+            "",
+            "127.0.0.1",
+            f"127.0.0.1:{port + 1}",
+            f"attacker.example:{port}",
+            f"127.0.0.1.attacker.example:{port}",
+        ):
+            assert status(host, "/") == (403, False)
+            assert status(host, "/preview", "POST")[0] == 403
+            assert status(host, "/video/start", "POST")[0] == 403
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
 
 
 def test_restart_reuses_origin_and_rejects_occupied_port(monkeypatch):
@@ -174,7 +231,7 @@ def test_local_bootstrap_and_default_lut_generation():
             cube = response.read().decode()
             disposition = response.headers["Content-Disposition"]
 
-        assert 'filename="unsafe_name.cube"' in disposition
+        assert 'filename="unsafe_name_exe.cube"' in disposition
         assert "LUT_3D_SIZE 65" in cube
         assert cube.count("\n") > 65**3
     finally:
@@ -229,7 +286,7 @@ def test_preview_and_generation_accept_complete_version_1_setup():
             cube = response.read().decode()
             disposition = response.headers["Content-Disposition"]
 
-        assert 'filename="complete_setup.cube"' in disposition
+        assert 'filename="complete_setup_exe.cube"' in disposition
         assert "LUT_3D_SIZE 17" in cube
         assert cube.count("\n") > 17**3
     finally:
