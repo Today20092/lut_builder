@@ -43,11 +43,12 @@ pnpm build
 ```
 
 The optional connected browser check is `node frontend/tests/workbench-browser.mjs`
-from the root. It requires an installed Playwright and Chromium, plus FFmpeg/FFprobe.
-Set `PLAYWRIGHT_MODULE` to an existing Playwright `index.mjs` when it is outside normal
-Node resolution. `CHROME_PATH` optionally selects a browser binary. `WORKBENCH_EVIDENCE`
-selects the output directory, otherwise the check uses the OS temporary directory's
-`workbench-acceptance` folder. No Playwright dependency is added to production.
+from the root. It requires FFmpeg/FFprobe and Chromium
+(`pnpm exec playwright install chromium` in `frontend/`). Set `PLAYWRIGHT_MODULE` to
+the absolute path of `index.mjs` in the `playwright` package under
+`frontend/node_modules/.pnpm/`. `CHROME_PATH` optionally selects a browser binary.
+`WORKBENCH_EVIDENCE` selects the output directory; the default is
+`workbench-acceptance` in the OS temporary directory.
 
 The check starts and stops the actual `launch_workspace` twice. It suppresses only
 opening an unrelated external browser window; all server requests, decoding,
