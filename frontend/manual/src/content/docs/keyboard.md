@@ -21,7 +21,7 @@ Use Tab and Shift+Tab to move through controls. Buttons activate with Enter or S
 | Band number field | Enter / Escape | Commit / discard draft; blur commits valid input. |
 | Band number field | Up / Down, optionally Shift | Adjust one / ten steps. |
 | Gradient dot | Arrows / Shift+Arrows | Move one / ten steps. |
-| Gradient dot | Home / End | Move to allowed limits; reference position stays fixed. |
+| Gradient dot | Home / End | Move to allowed limits. |
 | Focused image preview | F | Expand. |
 | Video controls outside fields | Left / Right, optionally Shift | Previous/next frame, or ten frames. Browser selection stays within the inspected interval and requires verification afterward. |
 | Dialog or color picker | Escape | Close and return focus. |

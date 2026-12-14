@@ -4,11 +4,6 @@ export async function enterWorkspace(page) {
   await page.getByRole("button", { name: "Add band", exact: true }).waitFor()
 }
 
-export async function openDisclosure(page, title) {
-  const summary = page.locator("summary").filter({ hasText: title })
-  if ((await summary.locator("..").getAttribute("open")) === null) await summary.click()
-}
-
 export async function navigateWorkspace(page, name, activate = (locator) => locator.click()) {
   const sheet = page.getByRole("dialog", { name: "Export LUT", exact: true })
   if (await sheet.isVisible()) {

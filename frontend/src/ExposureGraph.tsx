@@ -1,4 +1,12 @@
-import { Fragment, useEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react"
+import {
+  Fragment,
+  useEffect,
+  useRef,
+  type CSSProperties,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+} from "react"
 import { Badge } from "@/components/ui/badge"
 import { bandLabels, bandRange, formatExposure } from "./bandScale"
 import { isTypingTarget } from "./keyboard"
@@ -40,19 +48,31 @@ export function ExposureGraph({
   onRemove?: (index: number) => void
 }) {
   const graph = useRef<HTMLDivElement>(null)
-  const pendingFocus = useRef<number | null>(null)
+  const pendingFocus = useRef<{ index: number; removedId?: number } | null>(null)
   function focusBand(index: number) {
     const control = graph.current?.querySelector<HTMLButtonElement>(`[data-band-center="${index}"]`)
-    pendingFocus.current = control ? null : index
+    pendingFocus.current = control ? null : { index }
     control?.focus()
   }
   useEffect(() => {
-    if (pendingFocus.current === null) return
-    const index = Math.min(pendingFocus.current, setup.bands.length - 1)
+    const pending = pendingFocus.current
+    if (!pending || setup.bands.some((band) => bandId(band) === pending.removedId)) return
+    const index = Math.min(pending.index, setup.bands.length - 1)
     const control = graph.current?.querySelector<HTMLButtonElement>(`[data-band-center="${index}"]`)
     ;(control ?? graph.current)?.focus()
     pendingFocus.current = null
   }, [setup.bands, selectedBand])
+  // The colored bands and numbers are not focusable: they hand focus to the band's handle.
+  const pressBand = (index: number) => ({
+    onPointerDown() {
+      // Selecting another band unmounts an open color picker before it reports closing.
+      onEditEnd?.()
+      onSelect(index)
+      focusBand(index)
+    },
+    // The default action would move focus away from the handle again.
+    onMouseDown: (event: MouseEvent) => event.preventDefault(),
+  })
   const position = (value: number) =>
     Math.max(0, Math.min(100, ((value - preview.minimum) / (preview.maximum - preview.minimum)) * 100))
   const bounds =
@@ -116,10 +136,7 @@ export function ExposureGraph({
             key={label.index}
             data-selected={label.index === selectedBand || undefined}
             style={{ left: `${label.position}%` }}
-            onPointerDown={() => {
-              onSelect(label.index)
-              focusBand(label.index)
-            }}
+            {...pressBand(label.index)}
           >
             {label.index + 1}
           </span>
@@ -131,6 +148,10 @@ export function ExposureGraph({
         role="group"
         data-exposure-graph
         aria-keyshortcuts="Delete Backspace Alt+ArrowLeft Alt+ArrowRight"
+        // Cancelling a removal returns focus here, so a later removal elsewhere must not move it.
+        onFocus={() => {
+          pendingFocus.current = null
+        }}
         onKeyDown={(event) => {
           if (
             event.defaultPrevented ||
@@ -157,7 +178,7 @@ export function ExposureGraph({
             event.preventDefault()
             if (event.repeat || !onRemove || !setup.bands[selectedBand] || (setup.fill_mode && setup.bands.length <= 2))
               return
-            pendingFocus.current = selectedBand
+            pendingFocus.current = { index: selectedBand, removedId: bandId(setup.bands[selectedBand]) }
             onRemove(selectedBand)
           }
         }}
@@ -264,10 +285,7 @@ export function ExposureGraph({
                 aria-hidden="true"
                 className="absolute inset-y-0"
                 data-band-width={index}
-                onPointerDown={() => {
-                  onSelect(index)
-                  focusBand(index)
-                }}
+                {...pressBand(index)}
                 key={`width-${index}`}
                 style={{
                   backgroundColor: band.color,

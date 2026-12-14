@@ -7,7 +7,8 @@ import { NativeSelect } from "@/components/ui/native-select"
 import { Palette, SlidersHorizontal, RotateCcw, Eye, Check, X, Save, Pencil, Trash2 } from "lucide-react"
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react"
 import { createPaletteWorkflow, reducePaletteWorkflow, type PaletteDraft as Draft } from "./paletteWorkflow"
-import { Data, Effect, Result, Schema } from "effect"
+import { changeSavedPalettes, readSavedPalettes, validDraft, type PaletteChange } from "./savedPalettes"
+import { Effect, Result } from "effect"
 import { Button } from "@/components/ui/button"
 import { ContextHelp } from "./ContextHelp"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -23,7 +24,6 @@ import {
   exposurePaletteScale,
   exposureReferenceValue,
   hexToOklch,
-  isHexColor,
   referenceEmphasisColors,
   sampleOklabRamp,
   type GradientBlend,
@@ -31,7 +31,6 @@ import {
   type Setup,
 } from "./editor"
 
-type SavedPalette = Draft & { name: string }
 export type PalettePreview = {
   setup: Setup
   label: string
@@ -39,7 +38,6 @@ export type PalettePreview = {
   apply: () => void
   cancel: () => void
 }
-const storageKey = "lut-builder.palettes.v1"
 const fieldClass = "w-full min-w-0"
 const startingPalettes: {
   name: string
@@ -70,95 +68,6 @@ const startingPalettes: {
 function PaletteHelp({ label, children }: { label: string; children: string }) {
   return <ContextHelp label={`About ${label}`}>{children}</ContextHelp>
 }
-const SavedPaletteSchema = Schema.Struct({
-  name: Schema.String,
-  colors: Schema.Array(Schema.String),
-  positions: Schema.optional(Schema.Array(Schema.Finite)),
-  blend: Schema.optional(Schema.Literals(["colorful", "direct"])),
-  huePath: Schema.optional(Schema.Literals(["shorter", "longer"])),
-  mapping: Schema.optional(Schema.Literals(["band-range", "exposure"])),
-  brightness: Schema.Literals(["custom", "ascending", "even"]),
-  intensity: Schema.Finite,
-})
-
-function validDraft(value: unknown): value is Draft {
-  if (!value || typeof value !== "object") return false
-  const draft = value as Draft
-  return (
-    Array.isArray(draft.colors) &&
-    draft.colors.length >= 2 &&
-    draft.colors.length <= 32 &&
-    draft.colors.every((color) => typeof color === "string" && isHexColor(color)) &&
-    (draft.positions === undefined ||
-      (Array.isArray(draft.positions) &&
-        draft.positions.length === draft.colors.length &&
-        draft.positions.every(
-          (position, index) =>
-            Number.isFinite(position) &&
-            position >= 0 &&
-            position <= 1 &&
-            (index === 0 || position > draft.positions![index - 1]),
-        ))) &&
-    ["custom", "ascending", "even"].includes(draft.brightness) &&
-    (draft.blend === undefined || ["colorful", "direct"].includes(draft.blend)) &&
-    (draft.huePath === undefined || ["shorter", "longer"].includes(draft.huePath)) &&
-    (draft.mapping === undefined || draft.mapping === "band-range" || draft.mapping === "exposure") &&
-    typeof draft.intensity === "number" &&
-    Number.isFinite(draft.intensity) &&
-    draft.intensity >= 0 &&
-    draft.intensity <= 200
-  )
-}
-
-class PaletteStorageError extends Data.TaggedError("PaletteStorageError")<{
-  readonly message: string
-  readonly cause: unknown
-}> {}
-
-function loadPalettes(): Effect.Effect<{ palettes: SavedPalette[] }, PaletteStorageError> {
-  return Effect.try({
-    try: () => {
-      const value = Schema.decodeUnknownSync(Schema.Array(SavedPaletteSchema))(
-        JSON.parse(window.localStorage.getItem(storageKey) ?? "[]"),
-      )
-      if (
-        value.length > 100 ||
-        !value.every(
-          (item) =>
-            validDraft(item) && item.name.trim() === item.name && item.name.length > 0 && item.name.length <= 80,
-        ) ||
-        new Set(value.map((item) => item.name.toLowerCase())).size !== value.length
-      )
-        throw new Error("Invalid saved palette data")
-      return {
-        palettes: value.map((item) => ({
-          ...item,
-          colors: [...item.colors],
-          positions: item.positions ? [...item.positions] : undefined,
-        })),
-      }
-    },
-    catch: (cause) =>
-      new PaletteStorageError({
-        message:
-          "Saved palettes could not be read. Your active setup is unchanged. You can keep editing and retry saving.",
-        cause,
-      }),
-  })
-}
-
-function persistPalettes(palettes: SavedPalette[]): Effect.Effect<void, PaletteStorageError> {
-  return Effect.try({
-    try: () => window.localStorage.setItem(storageKey, JSON.stringify(palettes)),
-    catch: (cause) =>
-      new PaletteStorageError({
-        message:
-          "Could not save palettes in this browser. Your draft and active setup are unchanged. Check browser storage and retry.",
-        cause,
-      }),
-  })
-}
-
 export function PaletteEditor({
   setup,
   palette,
@@ -205,10 +114,10 @@ export function PaletteEditor({
       chooser.current = document.activeElement
     send({ type: "preview", draft: next, label })
   }
-  const [loadedPalettes] = useState(() => Effect.runSync(Effect.result(loadPalettes())))
+  const [loadedPalettes] = useState(() => Effect.runSync(Effect.result(readSavedPalettes(() => window.localStorage))))
   const [library, setLibrary] = useState(() =>
     Result.isSuccess(loadedPalettes)
-      ? { ...loadedPalettes.success, message: "" }
+      ? { palettes: loadedPalettes.success, message: "" }
       : { palettes: [], message: loadedPalettes.failure.message },
   )
   const [selected, setSelected] = useState("")
@@ -276,39 +185,19 @@ export function PaletteEditor({
         ? "That name is already saved. Choose another name or select it to replace."
         : ""
 
-  function save(action: "new" | "replace" | "rename" | "delete") {
+  function save(action: PaletteChange["action"]) {
     if (action !== "delete" && (nameError || (action !== "rename" && !valid))) return
-    const saved = library.palettes.find((item) => item.name === selected)
-    if (action !== "new" && !saved) return
-    if (action === "new" && library.palettes.some((item) => item.name.toLowerCase() === trimmedName.toLowerCase())) {
-      setLibrary({
-        ...library,
-        message: "That name is already saved. Use Replace saved palette to update it.",
-      })
-      return
-    }
-    const next =
-      action === "new"
-        ? [...library.palettes, { ...draft, name: trimmedName }]
-        : action === "delete"
-          ? library.palettes.filter((item) => item.name !== selected)
-          : library.palettes.map((item) =>
-              item.name !== selected ? item : { ...(action === "rename" ? item : draft), name: trimmedName },
-            )
-    if (next.length > 100) {
-      setLibrary({
-        ...library,
-        message: "Up to 100 palettes can be saved. Delete one before saving another.",
-      })
-      return
-    }
-    void Effect.runPromise(persistPalettes(next))
-      .then(() => {
-        setLibrary({
-          palettes: next,
-          message: action === "delete" ? "Palette deleted from this browser." : "Palette saved in this browser.",
-        })
-        setSelected(action === "delete" ? "" : trimmedName)
+    void Effect.runPromise(
+      changeSavedPalettes(() => window.localStorage, library.palettes, {
+        action,
+        selected,
+        name: trimmedName,
+        draft,
+      }),
+    )
+      .then(({ selected: nextSelected, ...next }) => {
+        setLibrary(next)
+        setSelected(nextSelected)
       })
       .catch((error: unknown) =>
         setLibrary({

@@ -47,7 +47,9 @@ export function useWorkspaceLocation() {
       scroll.current[section] = window.scrollY
       setSection(next)
       requestAnimationFrame(() => {
-        document.getElementById("workspace-screen-title")?.focus({ preventScroll: true })
+        // A band clicked in the graph keeps focus, so the arrow keys still move it.
+        if (!document.activeElement?.closest("[data-exposure-graph]"))
+          document.getElementById("workspace-screen-title")?.focus({ preventScroll: true })
         window.scrollTo(
           0,
           editing(section) && editing(next) ? (scroll.current[section] ?? 0) : (scroll.current[next] ?? 0),

@@ -428,29 +428,6 @@ test("removing a band leaves the prior setup unchanged", () => {
   assert.equal(setup.bands.length, 2)
 })
 
-test("fill boundaries cannot cross or reorder their colors", () => {
-  const fill = {
-    ...setup,
-    fill_mode: true,
-    bands: [
-      { stop: -2, width: 0, color: "#111111" },
-      { stop: -1, width: 0, color: "#222222" },
-      { stop: 2, width: 0, color: "#333333" },
-    ],
-  }
-
-  const edited = updateFillBoundary(fill, 0, 4, 0.25)
-  assert.deepEqual(
-    edited.bands.map((band) => band.color),
-    ["#111111", "#222222", "#333333"],
-  )
-  assert.deepEqual(
-    edited.bands.map((band) => band.stop),
-    [-1.25, -1, 2],
-  )
-  assert.equal(updateFillBoundary(fill, 2, 10, 0.25), fill)
-})
-
 test("custom color picker converts between hex and HSV", () => {
   assert.deepEqual(hexToHsv("#ff0000"), { hue: 0, saturation: 1, value: 1 })
   assert.equal(hsvToHex(120, 1, 1), "#00ff00")
@@ -473,16 +450,43 @@ test("fill boundaries cannot cross or reorder their colors", () => {
     ],
   }
 
-  const edited = updateFillBoundary(fill, 0, 4, 0.25)
+  const edited = updateFillBoundary(fill, 0, 4)
   assert.deepEqual(
     edited.bands.map((band) => band.color),
     ["#111111", "#222222", "#333333"],
   )
   assert.deepEqual(
     edited.bands.map((band) => band.stop),
-    [-1.25, -1, 2],
+    [-1.01, -1, 2],
   )
-  assert.equal(updateFillBoundary(fill, 2, 10, 0.25), fill)
+  assert.equal(updateFillBoundary(fill, 2, 10), fill)
+})
+
+test("typed fill boundaries stay exact whatever the movement increment", async () => {
+  const fill = (stops, changes = {}) => ({
+    ...setup,
+    fill_mode: true,
+    bands: stops.map((stop) => ({ stop, width: 0, color: "#111111" })),
+    ...changes,
+  })
+  const edit = (current, index, stop) => updateFillBoundary(current, index, stop).bands.map((band) => band.stop)
+
+  assert.deepEqual(edit(fill([0, 0.25, 0.5, 0.75]), 1, 0.3), [0, 0.3, 0.5, 0.75])
+  const standard = applyFillPreset(setup, palette, "standard")
+  const index = standard.bands.findIndex((band) => band.stop === -0.5)
+  assert.equal(edit(standard, index, -0.6)[index], -0.6)
+  assert.deepEqual(edit(fill([0, 0.25, 0.5, 0.75]), 1, 9), [0, 0.49, 0.5, 0.75])
+  assert.deepEqual(edit(fill([0, 0.25, 0.5, 0.75]), 1, -9), [0, 0.01, 0.5, 0.75])
+  assert.deepEqual(edit(fill([0, 0.25, 0.5]), 1, 3), [0, 3, 3.01], "the open last zone makes room")
+  const crowded = fill([0, 0.005, 0.01, 1])
+  assert.equal(updateFillBoundary(crowded, 1, 0.5), crowded)
+
+  const ire = updateFillBoundary(fill([20, 50, 80], { band_mode: "ire" }), 1, 100)
+  assert.deepEqual(
+    ire.bands.map((band) => band.stop),
+    [20, 99.99, 100],
+    "IRE zones stay within 0 to 100",
+  )
 })
 
 test("bands at equal positions retain their creation order", () => {
@@ -575,6 +579,65 @@ test("version-1 import/export round trips and invalid imports preserve state", a
     /valid JSON/,
   )
   assert.equal(setup.profile, "Sony S-Log3")
+})
+
+test("older setups import with the defaults and names the Python setup reader uses", async () => {
+  const load = (config) => importSetup(JSON.stringify(config), (candidate) => Effect.runPromise(decodeSetup(candidate)))
+  // The version-1 file in tests/test_setup.py.
+  const version1 = {
+    version: 1,
+    profile: "Sony S-Log3",
+    target: "Rec.709",
+    bands: [{ stop: 0, color: "#ff0000", width: 0.25 }],
+  }
+  const expected = {
+    profile: "Sony S-Log3",
+    target: "Rec.709",
+    cube_size: 33,
+    bands: [{ stop: 0, color: "#ff0000", width: 0.25 }],
+    band_mode: "stops",
+    fill_mode: false,
+    low_signal_warning: false,
+    low_signal_hex: "",
+    high_signal_warning: false,
+    high_signal_hex: "",
+    monochrome: false,
+    legal_range: false,
+    output: "SonyS-Log3_Custom.cube",
+  }
+  assert.deepEqual(await load(version1), expected)
+  assert.deepEqual(
+    await load({
+      ...version1,
+      bands: [{ stop: 0, color: "#ff0000" }],
+      band_mode: "fill",
+      black_clip: true,
+      black_hex: "#5b21b6",
+      white_clip: true,
+      white_hex: "#dc2626",
+    }),
+    {
+      ...expected,
+      bands: [{ stop: 0, color: "#ff0000", width: 0 }],
+      fill_mode: true,
+      low_signal_warning: true,
+      low_signal_hex: "#5b21b6",
+      high_signal_warning: true,
+      high_signal_hex: "#dc2626",
+    },
+  )
+  assert.equal((await load({ ...version1, black_clip: true, low_signal_warning: false })).low_signal_warning, false)
+  await assert.rejects(load({ ...version1, cube_size: 32 }), /cube_size/)
+  await assert.rejects(load({ ...version1, bands: "none" }), /bands/)
+})
+
+test("a gesture that returns to its start keeps the earlier undo step", () => {
+  const move = (stop) => ({ type: "edit", edit: (current) => updateBand(current, 0, { stop }) })
+  const start = createEditorState({ ...setup, bands: setup.bands.slice(0, 1) })
+  const moved = reduceEditor(start, move(3))
+  const cancelled = [{ type: "begin" }, move(4), move(3), { type: "end" }].reduce(reduceEditor, moved)
+  assert.equal(cancelled.setup.bands[0].stop, 3)
+  assert.deepEqual(reduceEditor(cancelled, { type: "undo" }).setup.bands, start.setup.bands)
 })
 
 test("loading a setup clears edit gestures and changes the palette workflow identity", () => {

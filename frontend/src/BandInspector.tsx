@@ -1,4 +1,4 @@
-import { useState, type ReactNode, type Ref } from "react"
+import { useState, type PointerEvent, type ReactNode, type Ref } from "react"
 import { ChevronDown, Plus, Trash2, Undo2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -53,9 +53,7 @@ export function BandInspector({
   const move = (stop: number) =>
     onEdit(
       (current) =>
-        setup.fill_mode
-          ? updateFillBoundary(current, selectedBand, stop, increment)
-          : updateBand(current, selectedBand, { stop }),
+        setup.fill_mode ? updateFillBoundary(current, selectedBand, stop) : updateBand(current, selectedBand, { stop }),
       selectedBand,
     )
   const resize = (width: number) =>
@@ -131,6 +129,8 @@ export function BandInspector({
                 label={`${name} color`}
                 value={band.color}
                 onChange={(color) => onEdit((current) => updateBand(current, selectedBand, { color }), selectedBand)}
+                onEditStart={onEditStart}
+                onEditEnd={onEditEnd}
               />
             </Field>
             {!lastFill && (
@@ -224,9 +224,21 @@ function BandSlider({
   onEditStart: () => void
   onEditEnd: () => void
 }) {
+  // One drag is one undo step, like dragging on the scale.
+  function startDrag(event: PointerEvent) {
+    if (event.button !== 0 || !event.isPrimary) return
+    onEditStart()
+    // The slider sets its last value in document listeners, so the window hears the release after it.
+    // A cancelled touch pointer still moves the slider until its touch ends.
+    const releases = ["pointerup", ...(event.pointerType === "touch" ? ["touchend", "touchcancel"] : ["pointercancel"])]
+    const endDrag = () => {
+      for (const type of releases) window.removeEventListener(type, endDrag)
+      onEditEnd()
+    }
+    for (const type of releases) window.addEventListener(type, endDrag)
+  }
   return (
-    // One drag is one undo step, like dragging on the scale.
-    <div className="band-slider" onPointerDownCapture={onEditStart} onPointerCancel={onEditEnd}>
+    <div className="band-slider" onPointerDownCapture={startDrag}>
       <Slider
         aria-label={label}
         min={min}
@@ -234,7 +246,6 @@ function BandSlider({
         step={step}
         value={Math.max(min, Math.min(max, value))}
         onValueChange={(next) => onChange(Number((Array.isArray(next) ? next[0] : next).toFixed(6)))}
-        onValueCommitted={onEditEnd}
       />
     </div>
   )

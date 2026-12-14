@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useId, useRef, useState } from "react"
 import { Minus, Plus } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -118,6 +118,9 @@ export function ColorEditor({
   hexLabel?: string
 }) {
   const originalHex = useRef(color)
+  const [hexDraft, setHexDraft] = useState(color)
+  const hexValue = isHexColor(hexDraft) ? color : hexDraft
+  const hexErrorId = useId()
   return (
     <div className="grid min-w-0 gap-4" data-color-editor>
       <ChoiceField
@@ -139,10 +142,16 @@ export function ColorEditor({
         <Input
           aria-label={hexLabel}
           className="w-full min-w-0"
-          value={color}
-          aria-invalid={!isHexColor(color)}
+          value={hexValue}
+          aria-invalid={!isHexColor(hexValue)}
+          aria-describedby={isHexColor(hexValue) ? undefined : hexErrorId}
           spellCheck={false}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) => {
+            const next = event.target.value
+            setHexDraft(next)
+            if (isHexColor(next)) onChange(next)
+          }}
+          onBlur={() => setHexDraft(color)}
           onFocus={() => {
             if (isHexColor(color)) originalHex.current = color
           }}
@@ -150,10 +159,14 @@ export function ColorEditor({
             if (event.key === "Escape" && !event.nativeEvent.isComposing) {
               event.preventDefault()
               event.stopPropagation()
+              setHexDraft(color)
               onChange(originalHex.current)
             }
           }}
         />
+        <span id={hexErrorId} role="status" className="empty:hidden text-xs text-destructive">
+          {isHexColor(hexValue) ? "" : "Enter six hex digits, such as #2563eb. Leaving restores the last color."}
+        </span>
       </label>
     </div>
   )

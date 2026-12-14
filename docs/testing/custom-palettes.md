@@ -8,11 +8,12 @@ The palette editor provides editable preset colors, 2 to 32 ordered anchors, key
 
 Apply colors reuses the existing OKLab interpolation and gamut mapping, samples across current band positions, and changes only colors through `editSetup`. The existing one-step undo restores the previous band colors, including manual overrides. Status text distinguishes an applied draft from pending changes and explains replacement of individual overrides. Saturated anchor colors may be reduced by the existing gamut mapper; this ticket does not change export mathematics.
 
-Named palettes are stored in `localStorage` under `lut-builder.palettes.v1`, in the current browser and origin only. Save, rename, replace, delete, and reload/reuse preserve the active setup. Names are trimmed, limited to 80 characters, and unique ignoring case. Storage accepts up to 100 palettes and validates anchor colors, anchor count, brightness, intensity, and names on read. A corrupt collection produces a recoverable message rather than loading invalid values. Failed writes preserve the draft, active setup, and current saved list; users can retry. A successful later save replaces an unreadable collection. Named palettes do not travel in setup JSON; applied band colors do.
+Named palettes are stored in `localStorage` under `lut-builder.palettes.v1`, in the current browser and origin only. Save, rename, replace, delete, and reload/reuse preserve the active setup. Names are trimmed, limited to 80 characters, and unique ignoring case. Storage accepts up to 100 palettes and validates anchor colors, anchor count, brightness, intensity, and names on read. A corrupt collection produces a recoverable message rather than loading invalid values. Failed writes preserve the draft, active setup, and current saved list; users can retry. Each change is applied to the list as stored at that moment, so palettes saved in another tab are kept; a palette renamed or deleted in another tab is reported instead of replaced. A successful later save replaces an unreadable collection. Named palettes do not travel in setup JSON; applied band colors do.
 
 ## Files
 
-- `frontend/src/PaletteEditor.tsx`: draft controls and browser palette persistence.
+- `frontend/src/PaletteEditor.tsx`: draft controls.
+- `frontend/src/savedPalettes.ts`: browser palette persistence.
 - `frontend/src/App.tsx`: replace the old ramp controls and route application through existing undo.
 - `frontend/tests/exposure-graph.test.mjs`: rendered editor workflow and generation-request assertions.
 - `tests/test_web.py`: setup round trip, real server preview, and generated cube data assertions.

@@ -54,13 +54,15 @@ const bundle = await build({
   platform: "node",
   stdin: {
     contents: `
-      export { App, LutImagePreview } from "./src/App.tsx";
+      export { App } from "./src/App.tsx";
+      export { LutImagePreview } from "./src/VideoPreview.tsx";
+      export { BandInspector } from "./src/BandInspector.tsx";
       export { ColorPicker } from "./src/ColorPicker.tsx";
       export { ExposureGraph } from "./src/ExposureGraph.tsx";
       export { BrowserVerification } from "./src/BrowserVerification.tsx";
       export { tailwindPalette } from "./src/tailwindPalette.ts";
       export { outputFilename, defaultFilenameTemplate } from "./src/outputFilename.ts";
-      export { displayPreviewOverlayAt, overlayForExposure, previewColorAt, previewOverlayAt } from "./src/demonstration.ts";
+      export { overlayForExposure } from "./src/demonstration.ts";
       export { default as React, act } from "react";
       export { createRoot } from "react-dom/client";
     `,
@@ -75,6 +77,7 @@ const bundlePath = join(bundleDirectory, "graph.mjs")
 await writeFile(bundlePath, bundle.outputFiles[0].text)
 const {
   App,
+  BandInspector,
   BrowserVerification,
   ColorPicker,
   ExposureGraph,
@@ -82,10 +85,7 @@ const {
   tailwindPalette,
   outputFilename,
   defaultFilenameTemplate,
-  displayPreviewOverlayAt,
   overlayForExposure,
-  previewColorAt,
-  previewOverlayAt,
   React,
   act,
   createRoot,
@@ -496,14 +496,6 @@ test("camera video selection confirms decoding, verifies, invalidates and reject
   }
 })
 
-test("image preview samples and clamps the current LUT colors", () => {
-  assert.equal(previewColorAt(["#000000", "#777777", "#ffffff"], 0), "#000000")
-  assert.equal(previewColorAt(["#000000", "#777777", "#ffffff"], 0.5), "#777777")
-  assert.equal(previewColorAt(["#000000", "#777777", "#ffffff"], 2), "#ffffff")
-  assert.equal(previewOverlayAt([null, "#ff0000", null], 0), null)
-  assert.equal(previewOverlayAt([null, "#ff0000", null], 0.5), "#ff0000")
-})
-
 test("monitoring presets render their intended stop regions and keep placement backgrounds uncovered", () => {
   const portrait = applyExposurePreset(setup, [], "portrait-contrast")
   const wide = applyExposurePreset(setup, [], "wide-contrast")
@@ -524,11 +516,6 @@ test("monitoring presets render their intended stop regions and keep placement b
   assert.equal(overlayForExposure(shadows, 0), null)
 })
 
-test("display-image middle gray samples the zero-stop overlay", () => {
-  assert.equal(displayPreviewOverlayAt([null, "#ff0000", null], 0.18, -1, 1, "stops"), "#ff0000")
-  assert.equal(displayPreviewOverlayAt([null, "#ff0000", null], 0.5, 0, 100, "IRE"), "#ff0000")
-})
-
 test("image preview follows exact band overlap and fill boundaries", () => {
   const bands = [
     { stop: 0, width: 0.5, color: "#00ff00" },
@@ -537,6 +524,14 @@ test("image preview follows exact band overlap and fill boundaries", () => {
   assert.equal(overlayForExposure({ ...setup, bands }, 0), "#ff0000")
   assert.equal(overlayForExposure({ ...setup, bands }, 1), null)
   assert.equal(overlayForExposure({ ...setup, bands, fill_mode: true }, 0.1), "#ff0000")
+  // Float rounding just outside an edge still counts as on it, as in the LUT engines.
+  const edge = [{ stop: 0.4, width: 0.3, color: "#00ff00" }]
+  assert.equal(overlayForExposure({ ...setup, bands: edge }, 0.1 - 1e-12), "#00ff00")
+  const fill = [
+    { stop: 0.3, width: 0, color: "#00ff00" },
+    { stop: 1, width: 0, color: "#ff0000" },
+  ]
+  assert.equal(overlayForExposure({ ...setup, bands: fill, fill_mode: true }, 0.3 - 1e-12), "#ff0000")
 })
 
 async function mountGraph(overrides = {}) {
@@ -780,6 +775,162 @@ test("HSV triangle supports hue rotation, triangle dragging and neutral-color hu
     await act(() => root.unmount())
     container.remove()
   }
+})
+
+test("one picker session is one edit and unfinished hex stays in its field", async () => {
+  const container = document.createElement("div")
+  document.body.append(container)
+  const root = createRoot(container)
+  const calls = []
+  const props = {
+    label: "Session test",
+    value: "#ff0000",
+    onChange(value) {
+      calls.push(value)
+      props.value = value
+      root.render(React.createElement(ColorPicker, props))
+    },
+    onEditStart: () => calls.push("start"),
+    onEditEnd: () => calls.push("end"),
+  }
+  const hex = () => document.querySelector("[aria-label='Session test hex color']")
+  const type = (value) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set.call(hex(), value)
+      hex().dispatchEvent(new window.Event("input", { bubbles: true }))
+    })
+  const escape = (element) =>
+    act(() =>
+      element.dispatchEvent(new window.KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Escape" })),
+    )
+  try {
+    await act(() => root.render(React.createElement(ColorPicker, props)))
+    await act(() => container.querySelector("[aria-label='Open Session test picker']").click())
+    await act(() => hex().focus())
+    await type("#12")
+    assert.deepEqual(calls, ["start"], "an unfinished value is not sent")
+    assert.equal(hex().value, "#12")
+    assert.equal(hex().getAttribute("aria-invalid"), "true")
+    assert.match(document.getElementById(hex().getAttribute("aria-describedby")).textContent, /six hex digits/)
+    await act(() => hex().blur())
+    assert.equal(hex().value, "#ff0000")
+    await type("#123456")
+    await type("#abcdef")
+    await escape(document.querySelector("[aria-label='Color hue']"))
+    assert.equal(hex(), null)
+    assert.deepEqual(calls, ["start", "#123456", "#abcdef", "#ff0000", "end"], "the session ends after the restore")
+  } finally {
+    await act(() => root.unmount())
+    container.remove()
+  }
+})
+
+test("band sliders end their undo step on every primary release", async () => {
+  const container = document.createElement("div")
+  document.body.append(container)
+  const root = createRoot(container)
+  const calls = []
+  const fire = (target, type, init = {}) =>
+    act(() => {
+      const event = pointerEvent(type, { clientX: 0, pointerId: 7 })
+      const details = { isPrimary: true, pointerType: "mouse", button: 0, ...init }
+      for (const [key, value] of Object.entries(details)) Object.defineProperty(event, key, { value })
+      target.dispatchEvent(event)
+    })
+  try {
+    await act(() =>
+      root.render(
+        React.createElement(BandInspector, {
+          setup,
+          scale: preview,
+          selectedBand: 0,
+          increment: 0.25,
+          disabled: false,
+          onSelect() {},
+          onEdit() {},
+          onEditStart: () => calls.push("start"),
+          onEditEnd: () => calls.push("end"),
+          onAdd() {},
+          onRemove() {},
+        }),
+      ),
+    )
+    const slider = container.querySelector(".band-slider")
+    await fire(slider, "pointerdown")
+    await fire(document.body, "pointerup")
+    assert.deepEqual(calls, ["start", "end"], "a click without movement ends outside the slider too")
+    await fire(slider, "pointerdown", { button: 2 })
+    await fire(slider, "pointerup", { button: 2 })
+    assert.deepEqual(calls, ["start", "end"], "a right-click starts nothing")
+    await fire(slider, "pointerdown", { pointerType: "touch" })
+    await fire(slider, "pointercancel", { pointerType: "touch" })
+    assert.equal(calls.length, 3, "the slider follows a cancelled touch pointer until the touch ends")
+    await fire(slider, "touchend")
+    assert.deepEqual(calls.slice(2), ["start", "end"])
+  } finally {
+    await act(() => root.unmount())
+    container.remove()
+  }
+})
+
+test("a cancelled removal leaves no focus request behind", async () => {
+  const bands = [
+    { stop: 0, width: 0.3, color: "#ffffff" },
+    { stop: 1, width: 0.3, color: "#000000" },
+  ]
+  const render = (root, nextBands) =>
+    act(() =>
+      root.render(
+        React.createElement(ExposureGraph, {
+          setup: { ...setup, bands: nextBands },
+          preview,
+          increment: 0.25,
+          selectedBand: 0,
+          onSelect() {},
+          onChange() {},
+          onWidthChange() {},
+          onRemove() {},
+        }),
+      ),
+    )
+  const { container, root } = await mountGraph({ setup: { ...setup, bands }, onRemove() {} })
+  const outside = document.createElement("button")
+  document.body.append(outside)
+  const center = () => container.querySelector("[data-band-center='0']")
+  const press = () =>
+    act(() => center().dispatchEvent(new window.KeyboardEvent("keydown", { bubbles: true, key: "Delete" })))
+  await act(() => center().focus())
+  await press()
+  await act(() => outside.focus())
+  await render(root, [...bands])
+  assert.ok(document.activeElement === outside, "an edit that keeps the band does not move focus")
+  await act(() => center().focus())
+  await act(() => outside.focus())
+  await render(root, bands.slice(1))
+  assert.ok(document.activeElement === outside, "a later removal elsewhere does not move focus")
+  await act(() => center().focus())
+  await press()
+  await act(() => outside.focus())
+  await render(root, [])
+  assert.ok(document.activeElement === container.querySelector("[data-exposure-graph]"), "a real removal moves focus")
+  await act(() => root.unmount())
+  container.remove()
+  outside.remove()
+})
+
+test("pressing a band or its number keeps focus on the band handle", async () => {
+  const { container, root } = await mountGraph()
+  for (const selector of ["[data-band-width='0']", ".exposure-band-labels span"]) {
+    const target = container.querySelector(selector)
+    await act(() => target.dispatchEvent(pointerEvent("pointerdown", { clientX: 0, pointerId: 1 })))
+    assert.ok(document.activeElement === container.querySelector("[data-band-center='0']"))
+    const press = new window.MouseEvent("mousedown", { bubbles: true, cancelable: true })
+    await act(() => target.dispatchEvent(press))
+    assert.equal(press.defaultPrevented, true, "the browser must not move focus off the handle")
+    await act(() => document.activeElement.blur())
+  }
+  await act(() => root.unmount())
+  container.remove()
 })
 
 test("color picker hides the complete ordered preset grid until requested", async () => {
@@ -1090,7 +1241,8 @@ test("custom palettes draft, persist, reload, and reach generation without chang
     assert.deepEqual((await generate()).bands, initial.bands)
     await click(field("Color stop 1"))
     await type(field("Selected color hex"), "#bad")
-    assert.equal(button("Use palette").disabled, true)
+    assert.equal(field("Selected color hex").getAttribute("aria-invalid"), "true")
+    assert.equal(button("Use palette").disabled, false, "an unfinished hex stays in its field")
     await type(field("Selected color hex"), "#000000")
     await click(button("Use palette"))
     const applied = await generate()

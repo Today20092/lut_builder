@@ -16,8 +16,9 @@ reference, green at the reference, and warm colors above it. Reference emphasis
 quiets the surrounding colors so green stands out. Users may edit these colors.
 
 Their seven starting anchors correspond to −3, −2, −1, 0, +1, +2 and +3 stops.
-The reference dot cannot be moved or removed. Color interpolation outside the
-anchor range holds the endpoint colors. Red does not establish sensor clipping;
+The reference dot starts at the reference and can be moved or removed like any
+other dot. The reference exposure itself stays fixed, so moving the dot places its
+color at another exposure. Color interpolation outside the anchor range holds the endpoint colors. Red does not establish sensor clipping;
 recorded-signal warnings remain separate controls.
 
 Stops are scene-linear luminance relative to 18% gray, as in the LUT engine.

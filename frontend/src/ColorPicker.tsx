@@ -17,6 +17,8 @@ export function ColorPicker({
   hideLabel = false,
   triggerRef,
   onChange,
+  onEditStart,
+  onEditEnd,
 }: {
   label: string
   value: string
@@ -25,6 +27,9 @@ export function ColorPicker({
   hideLabel?: boolean
   triggerRef?: Ref<HTMLButtonElement>
   onChange: (value: string) => void
+  /** Called when the picker opens and closes, so a whole picker session can be one undo step. */
+  onEditStart?: () => void
+  onEditEnd?: () => void
 }) {
   const hexErrorId = useId()
   const [open, setOpen] = useState(false)
@@ -53,9 +58,12 @@ export function ColorPicker({
         modal={mobilePicker}
         open={open}
         onOpenChange={(nextOpen, eventDetails) => {
-          if (nextOpen) originalValue.current = value
-          if (!nextOpen && eventDetails.reason === "escape-key") {
-            onChange(originalValue.current)
+          if (nextOpen) {
+            originalValue.current = value
+            onEditStart?.()
+          } else {
+            if (eventDetails.reason === "escape-key") onChange(originalValue.current)
+            onEditEnd?.()
           }
           setOpen(nextOpen)
         }}

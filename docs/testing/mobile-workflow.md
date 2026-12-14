@@ -65,19 +65,9 @@ Run `pnpm lint`, `pnpm exec tsc -b`, `pnpm test`, and `pnpm build` from `fronten
 The focused tests are `palette-workflow.test.mjs`, `reference-preview.test.mjs`,
 `editor.test.mjs`, and `exposure-graph.test.mjs`.
 
-For optional connected acceptance, serve the app and run:
-
-```powershell
-$env:PLAYWRIGHT_MODULE = 'C:/path/to/playwright/index.mjs'
-$env:LUT_BUILDER_URL = 'http://127.0.0.1:4175/'
-node tests/mobile-workflow.mjs
-```
-
-This uses Chromium at 320, 390 and 1280 CSS pixels and WebKit at 390, with touch
-enabled for phone layouts. It exercises repeated cancel/focus, range invariance,
-gradient choices and taps, native Chromium touch-scroll gestures, import/export,
-sample switching, output summary isolation and real cube downloads. Screenshots
-are saved to the OS temporary directory under `lut-mobile-45`.
+`pnpm check:browser` and the Playwright suite in `tests/ui/` now cover the phone
+layouts; see [UI quality checks](ui-quality.md). The separate acceptance script used
+for the results below was removed on 2026-12-14.
 
 Emulation does not replace physical Android/iPhone checks or calibrated-display
 inspection. Physical devices and assistive-technology speech output are unavailable
