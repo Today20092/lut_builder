@@ -24,7 +24,6 @@ const Stream = Schema.Struct({
   start_pts: Schema.Number,
   field_order: Schema.optional(Schema.String),
   tags: Schema.optional(Schema.Record(Schema.String, Schema.String)),
-  nb_read_packets: Schema.optional(Schema.String),
 })
 const Probe = Schema.Struct({
   streams: Schema.Array(Stream),
@@ -134,11 +133,10 @@ export class BrowserMedia {
         "v:0",
         "-read_intervals",
         `${absolute}%${absolute + 1}`,
-        "-count_packets",
         "-show_streams",
         "-show_frames",
         "-show_entries",
-        "stream=index,codec_name,width,height,pix_fmt,time_base,start_pts,field_order,nb_read_packets,color_range,color_space,color_transfer,color_primaries,chroma_location,sample_aspect_ratio:stream_tags=rotate:stream_side_data:frame=pts,width,height,pix_fmt,interlaced_frame,color_range,color_space,color_transfer,color_primaries,chroma_location,sample_aspect_ratio:frame_side_data",
+        "stream=index,codec_name,width,height,pix_fmt,time_base,start_pts,field_order,color_range,color_space,color_transfer,color_primaries,chroma_location,sample_aspect_ratio:stream_tags=rotate:stream_side_data:frame=pts,width,height,pix_fmt,interlaced_frame,color_range,color_space,color_transfer,color_primaries,chroma_location,sample_aspect_ratio:frame_side_data",
         "-of",
         "json",
         "/source/input",

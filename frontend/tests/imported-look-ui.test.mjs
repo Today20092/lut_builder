@@ -225,6 +225,59 @@ test("sampled camera-code reference comparison is viewing only and stale workers
   }
 })
 
+test("look preview waits for edits to settle, keeps the old patches and parses the look once", async () => {
+  let workers = 0
+  const sampled = new TextEncoder().encode("LUT_3D_SIZE 17\n" + "0.5 0.5 0.5\n".repeat(17 ** 3)).buffer
+  globalThis.Worker = class {
+    constructor() {
+      workers++
+    }
+    postMessage({ type, id }) {
+      if (type === "generate") setTimeout(() => this.onmessage({ data: { type: "complete", id, bytes: sampled } }), 50)
+    }
+    terminate() {}
+  }
+  let parses = 0
+  const imported_lut = {
+    version: 1,
+    name: "look.cube",
+    get cube() {
+      parses++
+      return identity
+    },
+    sha256: "look",
+    source_profile: initial.profile,
+    output_gamut: "Rec.709",
+    output_transfer: "gamma2.2",
+    output_range: "full",
+  }
+  const view = harness(ImportedLookPreview, {})
+  const show = async (stop, wait) => {
+    const setup = { ...initial, monochrome: false, imported_lut, bands: [{ stop, width: 0.5, color: "#00ff00" }] }
+    await act(() => view.root.render(React.createElement(ImportedLookPreview, { setup })))
+    await act(() => new Promise((resolve) => setTimeout(resolve, wait)))
+  }
+  const patches = () => view.container.querySelector('[aria-label="Neutral camera patches at labeled stops"]')
+  try {
+    await show(0, 400)
+    assert.equal(patches().children.length, 9)
+    await show(1, 20)
+    await show(2, 20)
+    assert.equal(workers, 1, "an unsettled edit starts no worker")
+    assert.equal(patches().children.length, 9, "the previous patches stay visible")
+    assert.equal(patches().getAttribute("aria-busy"), "true")
+    assert.match(view.container.querySelector("[role=status]").textContent, /Updating/)
+    await show(2, 400)
+    assert.equal(workers, 2)
+    assert.equal(patches().getAttribute("aria-busy"), "false")
+    assert.equal(parses, 1, "a band edit does not parse the unchanged look again")
+  } finally {
+    await act(() => view.root.unmount())
+    view.container.remove()
+    delete globalThis.Worker
+  }
+})
+
 test("verified media Look comparison keeps diagnostic artifact and pixel inspection", async () => {
   const result = {
     width: 1,

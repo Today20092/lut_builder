@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Data, Effect, Schema } from "effect"
+import { localRequest } from "./localRequest"
 
 const VideoFrameSchema = Schema.Struct({
   name: Schema.optional(Schema.String),
@@ -34,8 +35,6 @@ class MediaSourceError extends Data.TaggedError("MediaSourceError")<{
   readonly cause: unknown
 }> {}
 
-const ErrorResponseSchema = Schema.Struct({ error: Schema.optional(Schema.String) })
-
 function videoRequest<T>(
   path: string,
   body: object | File,
@@ -43,27 +42,12 @@ function videoRequest<T>(
   signal?: AbortSignal,
 ): Promise<T> {
   return Effect.runPromise(
-    Effect.tryPromise({
-      try: async (requestSignal) => {
-        const response = await fetch(`/video/${path}`, {
-          method: "POST",
-          headers: {
-            "Content-Type": body instanceof File ? "application/octet-stream" : "application/json",
-            "X-LUT-Builder-Token": window.LUT_BUILDER_TOKEN,
-          },
-          body: body instanceof File ? body : JSON.stringify(body),
-          signal: requestSignal,
-        })
-        const result = await response.json()
-        if (!response.ok)
-          throw new Error(Schema.decodeUnknownSync(ErrorResponseSchema)(result).error || "Video request failed")
-        return decode(result)
-      },
-      catch: (cause) =>
-        new MediaSourceError({
-          message: cause instanceof Error ? cause.message : "Video request failed",
-          cause,
-        }),
+    localRequest({
+      token: window.LUT_BUILDER_TOKEN,
+      path: `/video/${path}`,
+      body,
+      read: async (response) => decode(await response.json()),
+      fallback: "Video request failed",
     }),
     { signal },
   )
@@ -71,36 +55,24 @@ function videoRequest<T>(
 
 function releaseVideo(source_id: string) {
   void Effect.runPromise(
-    Effect.tryPromise({
-      try: (signal) =>
-        fetch("/video/cancel", {
-          method: "POST",
-          keepalive: true,
-          signal,
-          headers: {
-            "Content-Type": "application/json",
-            "X-LUT-Builder-Token": window.LUT_BUILDER_TOKEN,
-          },
-          body: JSON.stringify({ source_id }),
-        }),
-      catch: (cause) => new MediaSourceError({ message: "Video cancellation failed.", cause }),
+    localRequest({
+      token: window.LUT_BUILDER_TOKEN,
+      path: "/video/cancel",
+      body: { source_id },
+      read: async () => {},
+      fallback: "Video cancellation failed.",
+      keepalive: true,
     }),
   ).catch(() => {}) // Server expiry also cleans up if the page has disconnected.
 }
 
-function readImage(file: File) {
+const unreadableImage = "Could not read this image. Try a PNG, JPEG, or WebP file."
+
+export function readDataUrl(file: File, message: string) {
   return Effect.callback<string, MediaSourceError>((resume) => {
     const reader = new FileReader()
     reader.onload = () => resume(Effect.succeed(String(reader.result)))
-    reader.onerror = () =>
-      resume(
-        Effect.fail(
-          new MediaSourceError({
-            message: "Could not read this image. Try a PNG, JPEG, or WebP file.",
-            cause: reader.error,
-          }),
-        ),
-      )
+    reader.onerror = () => resume(Effect.fail(new MediaSourceError({ message, cause: reader.error })))
     reader.readAsDataURL(file)
     return Effect.sync(() => {
       reader.onload = null
@@ -114,15 +86,7 @@ function displayableImage(url: string) {
   return Effect.callback<string, MediaSourceError>((resume) => {
     const image = new Image()
     image.onload = () => resume(Effect.succeed(url))
-    image.onerror = () =>
-      resume(
-        Effect.fail(
-          new MediaSourceError({
-            message: "Could not read this image. Try a PNG, JPEG, or WebP file.",
-            cause: null,
-          }),
-        ),
-      )
+    image.onerror = () => resume(Effect.fail(new MediaSourceError({ message: unreadableImage, cause: null })))
     image.src = url
     return Effect.sync(() => {
       image.onload = null
@@ -295,7 +259,7 @@ export function usePreviewMedia(referenceImage: string) {
     const controller = new AbortController()
     pending.current = controller
     try {
-      const url = await Effect.runPromise(readImage(file).pipe(Effect.flatMap(displayableImage)), {
+      const url = await Effect.runPromise(readDataUrl(file, unreadableImage).pipe(Effect.flatMap(displayableImage)), {
         signal: controller.signal,
       })
       if (request === selection.current) setState((previous) => ({ ...previous, imageUrl: url, imageName: file.name }))

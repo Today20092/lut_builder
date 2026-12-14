@@ -7,12 +7,14 @@ import { NativeSelect } from "@/components/ui/native-select"
 import { ChoiceField } from "./ChoiceField"
 import { Scan, Download, Expand, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
-import { Data, Effect, Schema } from "effect"
+import { Effect, Schema } from "effect"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { downloadBlob } from "./downloadBlob"
 import type { Setup } from "@/editor"
 import { isTypingTarget } from "./keyboard"
-import type { VideoFrame } from "./previewMedia"
+import { localRequest } from "./localRequest"
+import { readDataUrl, type VideoFrame } from "./previewMedia"
 import { CheckedStillSchema, localVerifiedResult, type VerifiedResult, type VerifiedPixel } from "./verifiedResult"
 import { setupIdentity } from "./importedLut"
 
@@ -31,83 +33,23 @@ export function SdrViewDescription({ setup }: { setup: Setup }) {
     </span>
   )
 }
-const ErrorResponseSchema = Schema.Struct({ error: Schema.optional(Schema.String) })
 const field = "w-full min-w-0"
 
-class VerificationRequestError extends Data.TaggedError("VerificationRequestError")<{
-  readonly message: string
-  readonly cause: unknown
-}> {}
-
 function request(path: string, payload: object, signal?: AbortSignal): Promise<Response> {
-  const operation = Effect.tryPromise({
-    try: async (requestSignal) => {
-      const response = await fetch(path, {
-        method: "POST",
-        signal: requestSignal,
-        headers: {
-          "Content-Type": "application/json",
-          "X-LUT-Builder-Token": window.LUT_BUILDER_TOKEN,
-        },
-        body: JSON.stringify(payload),
-      })
-      if (!response.ok) {
-        const failure = Schema.decodeUnknownSync(ErrorResponseSchema)(await response.json())
-        throw new Error(failure.error || "Verification request failed. Try again.")
-      }
-      return response
-    },
-    catch: (cause) =>
-      new VerificationRequestError({
-        message: cause instanceof Error ? cause.message : "Verification request failed. Try again.",
-        cause,
-      }),
-  })
-  return Effect.runPromise(operation, { signal })
+  return Effect.runPromise(
+    localRequest({
+      token: window.LUT_BUILDER_TOKEN,
+      path,
+      body: payload,
+      read: async (response) => response,
+      fallback: "Verification request failed. Try again.",
+    }),
+    { signal },
+  )
 }
 
-class StillReadError extends Data.TaggedError("StillReadError")<{
-  readonly message: string
-  readonly cause?: unknown
-}> {}
-
-function readStill(file: File): Effect.Effect<string, StillReadError> {
-  return Effect.callback((resume, signal) => {
-    const reader = new FileReader()
-    const abort = () => reader.abort()
-    const cleanup = () => {
-      signal.removeEventListener("abort", abort)
-      reader.onload = null
-      reader.onerror = null
-      reader.onabort = null
-    }
-    reader.onload = () => {
-      const value = String(reader.result)
-      cleanup()
-      resume(Effect.succeed(value))
-    }
-    reader.onerror = () => {
-      cleanup()
-      resume(
-        Effect.fail(
-          new StillReadError({
-            message: "Could not read this still. Select the file again.",
-            cause: reader.error,
-          }),
-        ),
-      )
-    }
-    reader.onabort = () => {
-      cleanup()
-      resume(Effect.fail(new StillReadError({ message: "Still reading was cancelled." })))
-    }
-    signal.addEventListener("abort", abort, { once: true })
-    reader.readAsDataURL(file)
-    return Effect.sync(() => {
-      cleanup()
-      if (reader.readyState === FileReader.LOADING) reader.abort()
-    })
-  })
+function failureMessage(failure: unknown) {
+  return failure instanceof Error ? failure.message : String(failure)
 }
 
 export function CheckedImage({ result }: { result: VerifiedResult }) {
@@ -140,21 +82,16 @@ export function CheckedImage({ result }: { result: VerifiedResult }) {
       })
       if (sequence === sampleRequest.current) setPixel(next)
     } catch (failure) {
-      if (!controller.signal.aborted) setError(String(failure))
+      if (!controller.signal.aborted) setError(failureMessage(failure))
     }
   }
 
   async function download() {
     setError("")
     try {
-      const url = URL.createObjectURL(await Effect.runPromise(result.cube()))
-      const anchor = document.createElement("a")
-      anchor.href = url
-      anchor.download = "checked.cube"
-      anchor.click()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      downloadBlob(await Effect.runPromise(result.cube()), "checked.cube")
     } catch (failure) {
-      setError(String(failure))
+      setError(failureMessage(failure))
     }
   }
 
@@ -422,7 +359,9 @@ export function CameraVerification({
     setReading(true)
     const controller = new AbortController()
     readController.current = controller
-    void Effect.runPromise(readStill(file), { signal: controller.signal })
+    void Effect.runPromise(readDataUrl(file, "Could not read this still. Select the file again."), {
+      signal: controller.signal,
+    })
       .then((data) => {
         if (id !== fileSequence.current) return
         setReading(false)
@@ -492,7 +431,7 @@ export function CameraVerification({
       })
     } catch (failure) {
       if (pending.current?.id === id && !controller.signal.aborted)
-        setStatus({ key, text: `Verification failed: ${String(failure)}` })
+        setStatus({ key, text: `Verification failed: ${failureMessage(failure)}` })
     } finally {
       if (pending.current?.id === id) {
         pending.current = null

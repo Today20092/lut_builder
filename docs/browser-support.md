@@ -174,7 +174,7 @@ screenshots were inspected; controls remained visible without page overflow.
 These are single-run ranges across the three emulated viewport sizes on the same
 desktop and connection, including automation overhead. They are not phone timings.
 
-The optional [Windows memory check](../frontend/tests/browser-memory.mjs) sampled
+A Windows memory check, since removed, sampled
 CDP-reported Chromium processes, including renderers containing worker execution,
 during a live 65-cube generation. Summed working sets were 484,491,264 bytes before
 generation and at most 598,327,296 bytes across three samples. This includes browser

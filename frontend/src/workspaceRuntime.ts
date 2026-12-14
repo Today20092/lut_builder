@@ -1,6 +1,7 @@
-import { Data, Effect, Schema } from "effect"
+import { Effect, Schema } from "effect"
 import type { Setup } from "./editor.ts"
 import { decodeSetup, SetupSchema, type SetupValidationError } from "./setupSchema.ts"
+import { localRequest, type LocalRequestError } from "./localRequest.ts"
 import { generateInWorker, type LutWorkerError } from "./lutWorkerClient.ts"
 
 const PreviewSchema = Schema.Struct({
@@ -17,13 +18,6 @@ const PreviewSchema = Schema.Struct({
 })
 export type Preview = typeof PreviewSchema.Type
 
-export class WorkspaceRuntimeError extends Data.TaggedError("WorkspaceRuntimeError")<{
-  readonly message: string
-  readonly cause: unknown
-}> {}
-
-const ErrorResponseSchema = Schema.Struct({ error: Schema.optional(Schema.String) })
-
 type WorkspaceRuntime = {
   readonly browserOnly: boolean
   readonly capabilities: {
@@ -31,38 +25,25 @@ type WorkspaceRuntime = {
     readonly cancellableGeneration: boolean
     readonly generationProgress: boolean
   }
-  readonly preview: (setup: Setup) => Effect.Effect<Preview | null, WorkspaceRuntimeError>
-  readonly normalize: (input: unknown) => Effect.Effect<Setup, SetupValidationError | WorkspaceRuntimeError>
+  readonly preview: (setup: Setup) => Effect.Effect<Preview | null, LocalRequestError>
+  readonly normalize: (input: unknown) => Effect.Effect<Setup, SetupValidationError | LocalRequestError>
   readonly generate: (
     setup: Setup,
     filename: string,
     onProgress: (progress: number) => void,
-  ) => Effect.Effect<{ blob: Blob; filename: string }, WorkspaceRuntimeError | LutWorkerError>
+  ) => Effect.Effect<{ blob: Blob; filename: string }, LocalRequestError | LutWorkerError>
 }
 
 // Select once per workspace; presentation and setup-history ownership stay with callers.
 export function createWorkspaceRuntime(token?: string): WorkspaceRuntime {
   const browserOnly = !token
   const request = <A>(path: string, setup: Setup, read: (response: Response) => Promise<A>, fallback: string) =>
-    Effect.tryPromise({
-      try: async (signal) => {
-        const response = await fetch(path, {
-          method: "POST",
-          signal,
-          headers: { "Content-Type": "application/json", "X-LUT-Builder-Token": token! },
-          body: JSON.stringify({ version: setup.imported_lut ? 3 : 1, ...setup }),
-        })
-        if (!response.ok) {
-          const error = Schema.decodeUnknownSync(ErrorResponseSchema)(await response.json())
-          throw new Error(error.error || fallback)
-        }
-        return read(response)
-      },
-      catch: (cause) =>
-        new WorkspaceRuntimeError({
-          message: cause instanceof Error ? cause.message : fallback,
-          cause,
-        }),
+    localRequest({
+      token: token!,
+      path,
+      body: { version: setup.imported_lut ? 3 : 1, ...setup },
+      read,
+      fallback,
     })
   const preview: WorkspaceRuntime["preview"] = (setup) =>
     browserOnly
