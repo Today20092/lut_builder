@@ -88,6 +88,29 @@ test("generation reports progress and can be cancelled between blue planes", asy
 test("cube filenames discard directories and unsafe characters", () => {
   assert.equal(cubeFilename("C:\\Users\\me\\Look Dev!!.cube"), "Look_Dev.cube")
   assert.equal(cubeFilename("../../"), "lut.cube")
+  assert.equal(cubeFilename("look v1.2"), "look_v1_2.cube")
+  assert.equal(cubeFilename("look v1.2.CUBE"), "look_v1_2.cube")
+})
+
+// Python writes the same lines: test_header_records_exact_band_numbers in tests/test_engine.py.
+test("header bands record exact numbers", async () => {
+  const bands = [
+    { stop: 0.4, width: 0.25, color: "#ff0000" },
+    { stop: 50, width: 2, color: "#ff0000" },
+    { stop: 62.5, width: 1e-7, color: "#ff0000" },
+  ]
+  for (const [band_mode, fill_mode, expected] of [
+    ["ire", false, ["0.4 IRE  +/-0.25 IRE", "50 IRE  +/-2 IRE", "62.5 IRE  +/-1e-7 IRE"]],
+    ["ire", true, ["0.4 IRE", "50 IRE", "62.5 IRE"]],
+    ["stops", false, ["Stop +0.4  +/-0.25 stops", "Stop +50  +/-2 stops", "Stop +62.5  +/-1e-7 stops"]],
+    ["stops", true, ["Stop +0.4", "Stop +50", "Stop +62.5"]],
+  ]) {
+    const cube = await generateCube({ ...setup, band_mode, fill_mode, bands })
+    assert.deepEqual(
+      cube.split("\n").filter((line) => line.includes("->")),
+      expected.map((text) => `#   ${text}  ->  #ff0000${fill_mode ? "  (fill zone)" : ""}`),
+    )
+  }
 })
 
 test("camera-IRE edges on a grey node are inclusive and fill boundaries belong to the upper zone", async () => {

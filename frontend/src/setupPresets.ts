@@ -148,47 +148,67 @@ function serializePresets(presets: SetupPreset[]) {
   })
 }
 
-export function saveSetupPreset(
+export function replaceSetupPresets(
   storage: () => Pick<Storage, "setItem">,
   presets: SetupPreset[],
-  name: string,
-  setup: Setup,
 ): Effect.Effect<SetupPreset[], SetupStorageError> {
-  const normalized = name.trim()
-  if (!normalized) return Effect.fail(new SetupStorageError({ message: "Enter a name for this preset.", cause: null }))
-  const next = [
-    ...presets.filter((preset) => preset.name.toLocaleLowerCase() !== normalized.toLocaleLowerCase()),
-    { name: normalized, setup },
-  ]
   return Effect.try({
     try: () => {
-      storage().setItem(storageKey, serializePresets(next))
-      return next
+      storage().setItem(storageKey, serializePresets(presets))
+      return presets
     },
     catch: (cause) =>
       new SetupStorageError({
         message:
-          "Could not save this preset. Browser storage may be unavailable. Export setup JSON to keep a portable backup.",
+          "Could not update saved setups. Browser storage may be unavailable. Export setup JSON to keep a portable backup.",
         cause,
       }),
   })
 }
 
+// Changes the library as it is stored now, so work saved in another tab survives.
+function updateSetupPresets(
+  storage: () => Pick<Storage, "getItem" | "setItem">,
+  change: (presets: SetupPreset[]) => SetupPreset[],
+): Effect.Effect<SetupPreset[], SetupStorageError> {
+  return Effect.gen(function* () {
+    let raw: string | null = null
+    const presets = yield* readSetupPresets(() => ({ getItem: (key) => (raw = storage().getItem(key)) }))
+    // Checking imported LUTs is asynchronous; start again if the library changed meanwhile.
+    if ((yield* setupPresetsBackup(storage)) !== raw) return yield* updateSetupPresets(storage, change)
+    return yield* replaceSetupPresets(storage, change(presets))
+  })
+}
+
+export function saveSetupPreset(
+  storage: () => Pick<Storage, "getItem" | "setItem">,
+  name: string,
+  setup: Setup,
+): Effect.Effect<SetupPreset[], SetupStorageError> {
+  const normalized = name.trim()
+  if (!normalized) return Effect.fail(new SetupStorageError({ message: "Enter a name for this preset.", cause: null }))
+  return decodeSetup(setup).pipe(
+    Effect.mapError(
+      (cause) =>
+        new SetupStorageError({
+          message: `Preset not saved. Correct this setup value, then save again: ${cause.message}`,
+          cause,
+        }),
+    ),
+    Effect.flatMap((validated) =>
+      updateSetupPresets(storage, (presets) => [
+        ...presets.filter((preset) => preset.name.toLocaleLowerCase() !== normalized.toLocaleLowerCase()),
+        { name: normalized, setup: validated },
+      ]),
+    ),
+  )
+}
+
 export function deleteSetupPreset(
-  storage: () => Pick<Storage, "setItem">,
-  presets: SetupPreset[],
+  storage: () => Pick<Storage, "getItem" | "setItem">,
   name: string,
 ): Effect.Effect<SetupPreset[], SetupStorageError> {
-  const next = presets.filter((preset) => preset.name.toLocaleLowerCase() !== name.toLocaleLowerCase())
-  return Effect.try({
-    try: () => {
-      storage().setItem(storageKey, serializePresets(next))
-      return next
-    },
-    catch: (cause) =>
-      new SetupStorageError({
-        message: "Could not update browser storage. Export your setup as JSON to keep a copy.",
-        cause,
-      }),
-  })
+  return updateSetupPresets(storage, (presets) =>
+    presets.filter((preset) => preset.name.toLocaleLowerCase() !== name.toLocaleLowerCase()),
+  )
 }

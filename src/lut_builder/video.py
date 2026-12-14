@@ -7,22 +7,23 @@ import os
 import re
 import secrets
 import shutil
-import struct
 import subprocess
 import tempfile
 import threading
 import time
-import zlib
 from contextlib import contextmanager
 from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
 
+from .verification import display_png
+
 MAX_UPLOAD = 256 * 1024 * 1024
 MAX_SECONDS = 120
 MAX_FRAMES = 10_000
 COMMAND_SECONDS = 60
+DECODER_THREADS = str(min(8, os.cpu_count() or 2))
 IDLE_SECONDS = 15 * 60
 PIXELS = {"yuv420p": (8, 1.5), "yuv420p10le": (10, 3), "yuv422p10le": (10, 4)}
 FACT_FIELDS = (
@@ -44,33 +45,14 @@ FACT_FIELDS = (
 )
 
 
-def png(rgb: np.ndarray) -> bytes:
-    """Encode the clipped 8-bit illustration, never the retained source."""
-    height, width, _ = rgb.shape
-    pixels = np.round(np.clip(rgb, 0, 1) * 255).astype(np.uint8)
-
-    def chunk(kind, data):
-        return (
-            struct.pack(">I", len(data))
-            + kind
-            + data
-            + struct.pack(">I", zlib.crc32(kind + data))
-        )
-
-    rows = b"".join(b"\0" + row.tobytes() for row in pixels)
-    return (
-        b"\x89PNG\r\n\x1a\n"
-        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
-        + chunk(b"sRGB", b"\0")
-        + chunk(b"IDAT", zlib.compress(rows))
-        + chunk(b"IEND", b"")
-    )
-
-
 class VideoSession:
     def __init__(self):
         self.id = secrets.token_urlsafe(24)
-        self.directory = tempfile.TemporaryDirectory(prefix="lut-builder-video-")
+        # Windows refuses to delete files another process (antivirus, a dying decoder)
+        # still holds. Later cancel() calls retry whatever is left.
+        self.directory = tempfile.TemporaryDirectory(
+            prefix="lut-builder-video-", ignore_cleanup_errors=True
+        )
         self.root = Path(self.directory.name)
         self.cancelled = threading.Event()
         self.lock = threading.Lock()
@@ -98,9 +80,11 @@ class VideoSession:
             self.check()
         finally:
             self.touched = time.monotonic()
-            if self.cancelled.is_set():
-                self.directory.cleanup()
-            self.lock.release()
+            try:
+                if self.cancelled.is_set():
+                    self.directory.cleanup()
+            finally:
+                self.lock.release()
 
     def cancel(self):
         self.cancelled.set()
@@ -350,7 +334,7 @@ class VideoSession:
                 "ffprobe",
                 [
                     "-threads",
-                    "2",
+                    DECODER_THREADS,
                     "-protocol_whitelist",
                     "file",
                     "-format_whitelist",
@@ -382,8 +366,9 @@ class VideoSession:
             ) or frame.get("interlaced_frame"):
                 raise ValueError("Changing frame format or interlacing is unsupported.")
             if any(
-                "DOVI" in str(s) or "HDR Dynamic" in str(s)
+                name in str(s)
                 for s in frame.get("side_data_list", [])
+                for name in ("DOVI", "Dolby Vision", "HDR Dynamic")
             ):
                 raise ValueError("Dynamic HDR / Dolby Vision is unsupported.")
         if (frames[-1]["pts"] - frames[0]["pts"]) * self.time_base > MAX_SECONDS:
@@ -438,7 +423,7 @@ class VideoSession:
             [
                 "-nostdin",
                 "-threads",
-                "2",
+                DECODER_THREADS,
                 "-filter_threads",
                 "1",
                 "-copyts",
@@ -545,7 +530,8 @@ class VideoSession:
         return {
             **self.selected,
             "source_id": self.id,
-            "display": "data:image/png;base64," + base64.b64encode(png(rgb)).decode(),
+            "display": "data:image/png;base64,"
+            + base64.b64encode(display_png(rgb)).decode(),
         }
 
 

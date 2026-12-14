@@ -36,6 +36,14 @@ def test_imported_cube_rejects_unsupported_or_corrupt_data(text):
         parse_cube(text)
 
 
+def test_title_may_contain_a_hash_and_unicode_line_separators():
+    for title in ('"Look #3"', '"Look #3" # note', '"a\u2028b\u0085c"'):
+        assert parse_cube(f"TITLE {title}\r\n{IDENTITY}").size == 2
+    for title in ("# no name", '"open # quote', '"a" b'):
+        with pytest.raises(ValueError, match="TITLE"):
+            parse_cube(f"TITLE {title}\n{IDENTITY}")
+
+
 def imported(text=IDENTITY, **changes):
     return dict(
         version=1,

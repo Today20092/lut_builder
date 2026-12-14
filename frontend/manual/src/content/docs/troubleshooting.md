@@ -15,7 +15,7 @@ description: Recover from unexpected colors, invalid files, missing saves, and b
 
 > **Change one thing, then check again.** Keep a setup JSON before investigating. A warning toggle can isolate an overlay; it does not repair the source signal.
 
-Check whether that color belongs to an exposure band or an enabled recorded-signal warning. Any single low/high RGB channel can trigger a warning. Saturated colors can cross a limit even when overall brightness seems ordinary. The exporter also uses a half-grid tolerance and the host interpolates between nodes. Read [warning calculations](../signal-limits/) and the [profile's evidence limits](../profiles/).
+Check whether that color belongs to an exposure band or an enabled recorded-signal warning. Any single low/high RGB channel can trigger a warning. Saturated colors can cross a limit even when overall brightness seems ordinary. The exporter also uses a tolerance of one grid step and the host interpolates between nodes. Read [warning calculations](../signal-limits/) and the [profile's evidence limits](../profiles/).
 
 Do not infer sensor clipping from the color alone. Disabling the warning can help isolate which overlay you are seeing, but does not fix the source signal.
 

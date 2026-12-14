@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import type { Setup } from "./editor"
 import { generateInWorker } from "./lutWorkerClient"
 import { applyCube, displayRgb, parseCube } from "./verificationMath"
+import { setupIdentity } from "./importedLut"
 import { cameraInputFromSrgb } from "./sampleMath"
 import astronaut from "./assets/astronaut.png"
 import chelsea from "./assets/chelsea.png"
@@ -39,7 +40,8 @@ class SamplePreviewError extends Data.TaggedError("SamplePreviewError")<{
   readonly cause: unknown
 }> {}
 
-export function ReferencePreview({ setup, draft }: { setup: Setup; draft: boolean }) {
+/** Does no preview work unless `active`, because its panel stays mounted while hidden. */
+export function ReferencePreview({ setup, draft, active }: { setup: Setup; draft: boolean; active: boolean }) {
   const [scene, setScene] = useState(0)
   const [custom, setCustom] = useState<{ url: string; name: string } | null>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -49,8 +51,9 @@ export function ReferencePreview({ setup, draft }: { setup: Setup; draft: boolea
   const source = custom ?? scenes[scene]
   const [expanded, setExpanded] = useState(false)
   const expand = useRef<HTMLButtonElement>(null)
-  const key = JSON.stringify([source.url, setup, retry, expanded])
+  const key = JSON.stringify([source.url, setupIdentity(setup), retry, expanded])
   const current = result?.key === key ? result : null
+  const pending = active && !current
 
   useEffect(
     () => () => {
@@ -59,6 +62,7 @@ export function ReferencePreview({ setup, draft }: { setup: Setup; draft: boolea
     [custom],
   )
   useEffect(() => {
+    if (!pending) return
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       const work = Effect.gen(function* () {
@@ -128,7 +132,7 @@ export function ReferencePreview({ setup, draft }: { setup: Setup; draft: boolea
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [key, source.url, setup, expanded])
+  }, [pending, key, source.url, setup, expanded])
 
   function browse(direction: number) {
     setCustom(null)

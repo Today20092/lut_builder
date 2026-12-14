@@ -29,6 +29,13 @@ test("strict imported cube honors red-fastest axes and nonunit domain", () => {
   }
 })
 
+test("a quoted title may contain a hash and Unicode line separators", () => {
+  for (const title of ['"Look #3"', '"Look #3" # note', '"a\u2028b\u0085c"'])
+    assert.equal(parseImportedCube(`TITLE ${title}\r\n${identity}`).size, 2)
+  for (const title of ["# no name", '"open # quote', '"a" b'])
+    assert.throws(() => parseImportedCube(`TITLE ${title}\n${identity}`), /TITLE/)
+})
+
 test("named presets retain embedded identity, fail visibly on missing assets and report quota failure", async () => {
   const setup = await compositionSetup()
   let saved
@@ -38,7 +45,7 @@ test("named presets retain embedded identity, fail visibly on missing assets and
       saved = value
     },
   }
-  await Effect.runPromise(saveSetupPreset(() => storage, [], "Travel look", setup))
+  await Effect.runPromise(saveSetupPreset(() => storage, "Travel look", setup))
   assert.equal(JSON.parse(saved).version, 2)
   assert.equal(JSON.parse(saved).presets[0].setup.version, 3)
   assert.deepEqual((await Effect.runPromise(readSetupPresets(() => storage)))[0].setup.imported_lut, setup.imported_lut)
@@ -50,11 +57,11 @@ test("named presets retain embedded identity, fail visibly on missing assets and
     Effect.runPromise(
       saveSetupPreset(
         () => ({
+          getItem: () => null,
           setItem() {
             throw new Error("quota")
           },
         }),
-        [],
         "Travel look",
         setup,
       ),

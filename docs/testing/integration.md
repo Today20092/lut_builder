@@ -43,20 +43,19 @@ pnpm build
 ```
 
 The optional connected browser check is `node frontend/tests/workbench-browser.mjs`
-from the root. It requires FFmpeg/FFprobe and Chromium
-(`pnpm exec playwright install chromium` in `frontend/`). Set `PLAYWRIGHT_MODULE` to
-the absolute path of `index.mjs` in the `playwright` package under
-`frontend/node_modules/.pnpm/`. `CHROME_PATH` optionally selects a browser binary.
-`WORKBENCH_EVIDENCE` selects the output directory; the default is
-`workbench-acceptance` in the OS temporary directory.
+from the root. It needs Chromium (`pnpm exec playwright install chromium` in
+`frontend/`) and tests the committed static build, so run `pnpm build` first after
+frontend changes.
 
-The check starts and stops the actual `launch_workspace` twice. It suppresses only
-opening an unrelated external browser window; all server requests, decoding,
-verification, serialization and downloads are real. It uses an isolated browser
-context and requires the production port to be free. Its synthetic camera samples
-test declared interpretation, not the provenance of manufacturer footage.
+The check starts the real Python server on a free port, edits a band, generates and
+downloads LUTs through Python, and stops the server. When FFmpeg is installed it also
+verifies a 16-bit PNG still and compares the checked cube with its recorded SHA-256.
 
 ## Results on Windows, 2026-09-07
+
+These results, and the keyboard, video, imported-look and layout evidence cited below,
+came from a longer connected script that was replaced by the short check above on
+2026-12-14.
 
 - Locked uv sync, Ruff formatting, Ruff lint and ty pass. Full Python suite: **145 passed**, no skipped tests, in 88.27 seconds. This includes actual FFmpeg/FFprobe tests.
 - Locked pnpm install, ESLint, TypeScript build, production Vite build and the **33 frontend tests** pass. The optional browser check is separate from that count.

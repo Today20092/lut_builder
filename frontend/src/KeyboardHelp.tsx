@@ -95,10 +95,7 @@ export function KeyboardHelp({ canUndo, onUndo }: { canUndo: boolean; onUndo: ()
               </div>
               <div>
                 <dt className="font-semibold">{keys("Gradient dots: arrows · Shift+arrows · Home / End")}</dt>
-                <dd>
-                  Move a color stop · Move ten steps · Move to its allowed limits. The exposure reference stop stays
-                  fixed.
-                </dd>
+                <dd>Move a color stop · Move ten steps · Move to its allowed limits.</dd>
               </div>
               <div>
                 <dt className="font-semibold">{keys("Preview: F · Video: Left/Right · Shift+Left/Right")}</dt>

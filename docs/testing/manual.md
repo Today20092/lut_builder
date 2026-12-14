@@ -123,7 +123,7 @@ Canon Log 3 numerical warnings. Media processing was not changed for this task.
 ## Scope and remaining checks
 
 The manual documents maintained LUT behavior without changing calculations or
-thresholds. It distinguishes nominal thresholds from the exporter's half-grid
+thresholds. It distinguishes nominal thresholds from the exporter's one-grid-step
 tolerance, high-over-low precedence, and sensor-clipping uncertainty. All six
 profiles have exact constants, range assumptions, evidence status, and 65³ grid
 examples. Sony and Panasonic vendor documents were retrieved directly; inaccessible

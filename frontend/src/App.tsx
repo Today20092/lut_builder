@@ -1,86 +1,25 @@
-import { Radio } from "@/components/ui/radio-group"
-import { RadioChoice, RadioChoices } from "./RadioChoices"
-import { PreviewDialog } from "./PreviewDialog"
-import { NumberField, NumberFieldGroup, NumberFieldInput } from "@/components/ui/number-field"
-import { Slider } from "@/components/ui/slider"
-import { Checkbox } from "@/components/ui/checkbox"
+import { useCallback, useEffect, useReducer, useRef, useState } from "react"
+import { Effect } from "effect"
+import { RotateCcw } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { InlineDisclosure } from "./WorkspaceTask"
-import { HelpLink } from "./HelpLink"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Field, FieldGroup, FieldLabel, FieldTitle } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/native-select"
-import { ChoiceField } from "./ChoiceField"
-import {
-  ImagePlus,
-  VideoIcon,
-  ImageIcon,
-  X,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Expand,
-  Download,
-  RefreshCw,
-  History,
-  FolderOpen,
-  Upload,
-  RotateCcw,
-  Trash2,
-  Save,
-} from "lucide-react"
-import { useCallback, useEffect, useReducer, useRef, useState } from "react"
-import { Effect, Result } from "effect"
-
-import { Button } from "@/components/ui/button"
-import { PaletteEditor, type PalettePreview } from "./PaletteEditor"
-import { BandStrip, ExposurePreview } from "./ExposurePreview"
-import { ReferencePreview } from "./ReferencePreview"
-import { KeyboardHelp } from "./KeyboardHelp"
-import { isTypingTarget } from "./keyboard"
+import { Radio } from "@/components/ui/radio-group"
+import { toast } from "@/components/ui/toast"
 import { BandInspector, BandStatusBar } from "./BandInspector"
 import { BandNumberInput } from "./BandNumberInput"
-import { formatBandRange } from "./bandScale"
+import type { SourceInterpretations } from "./CameraVerification"
+import { ChoiceField } from "./ChoiceField"
 import { ColorPicker } from "./ColorPicker"
-import { ExposureGraph } from "./ExposureGraph"
-import { overlayForExposure } from "./demonstration"
-import { usePreviewMedia } from "./previewMedia"
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import { Spinner } from "@/components/ui/spinner"
-import { toast } from "@/components/ui/toast"
-import { Field, FieldGroup, FieldLabel, FieldTitle } from "@/components/ui/field"
 import { ContextHelp } from "./ContextHelp"
-import referenceImage from "@/assets/lut-preview-reference.jpg"
-import { CameraVerification, type SourceInterpretations } from "@/CameraVerification"
-import { BrowserVerification } from "./BrowserVerification"
-import { browserInterpretations, browserProfiles, browserTargets } from "@/lutEngine"
-import { defaultFilenameTemplate, outputFilename } from "./outputFilename"
-import {
-  deleteSetupPreset,
-  readSetupPresets,
-  saveSetupPreset,
-  readWorkspaceSession,
-  writeWorkspaceSession,
-  workspaceSessionBackup,
-  setupPresetsBackup,
-  type SetupPreset,
-} from "@/setupPresets"
-import { WorkspaceShell, WorkspacePanel } from "./WorkspaceShell"
-import { WorkspaceSheet } from "./WorkspaceSheet"
-import { SiteFooter } from "./SiteFooter"
-import { WorkspaceDisclosure } from "./WorkspaceTask"
-import { ImportedLookSettings } from "./ImportedLookSettings"
-import { ExposurePresets } from "./ExposurePresets"
-import { NewLut } from "./NewLut"
-import { ExportHandoff } from "./ExportHandoff"
-import { destinationFilename, exportCompatibility, type ExportDestination } from "./exportDestination"
-import { useMobileWorkspace } from "./workspaceNavigation"
-import { createWorkspaceRuntime, type Preview } from "./workspaceRuntime"
-import { createSetupReplacement, createSetupWorkspace, reduceSetupWorkspace } from "./setupReplacement"
 import {
   applyExposurePreset,
   changeMode,
   createBand,
-  exportSetup,
   removeBand,
   updateBand,
   updateFillBoundary,
@@ -89,455 +28,40 @@ import {
   type Mode,
   type PaletteColor,
   type Setup,
-} from "@/editor"
+} from "./editor"
+import { CancelGeneration, ExportPanel } from "./ExportPanel"
+import { ExposureGraph } from "./ExposureGraph"
+import { ExposurePresets } from "./ExposurePresets"
+import { ExposurePreview } from "./ExposurePreview"
+import { HelpLink } from "./HelpLink"
+import { ImportedLookSettings } from "./ImportedLookSettings"
+import { KeyboardHelp } from "./KeyboardHelp"
+import { browserInterpretations, browserProfiles, browserTargets } from "./lutEngine"
+import { NewLut } from "./NewLut"
+import { defaultFilenameTemplate, outputFilename } from "./outputFilename"
+import { PaletteEditor, type PalettePreview } from "./PaletteEditor"
+import { RadioChoice, RadioChoices } from "./RadioChoices"
+import { ReferencePreview } from "./ReferencePreview"
+import { SessionProblem, SessionStatusLine } from "./SessionFeedback"
+import { LibraryProblem, LoadSetup, SaveSetup } from "./SetupLibrary"
+import { createSetupReplacement, createSetupWorkspace, reduceSetupWorkspace } from "./setupReplacement"
+import { SiteFooter } from "./SiteFooter"
+import { useLutExport } from "./useLutExport"
+import { useSetupLibrary } from "./useSetupLibrary"
+import { useSetupPreview } from "./useSetupPreview"
+import { useWorkspaceSession } from "./useWorkspaceSession"
+import { WorkbenchPreview } from "./VideoPreview"
+import { useMobileWorkspace } from "./workspaceNavigation"
+import { createWorkspaceRuntime } from "./workspaceRuntime"
+import { WorkspacePanel, WorkspaceShell } from "./WorkspaceShell"
+import { WorkspaceSheet } from "./WorkspaceSheet"
+import { WorkspaceDisclosure } from "./WorkspaceTask"
 
 type Catalog = {
   profiles: string[]
   source_interpretations: SourceInterpretations
   targets: string[]
   palette: PaletteColor[]
-}
-
-function srgbToLinear(value: number) {
-  return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
-}
-
-export function LutImagePreview({
-  preview,
-  camera,
-}: {
-  preview: Preview | null
-  camera?: { setup: Setup; interpretations: SourceInterpretations }
-}) {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
-  const expandRef = useRef<HTMLButtonElement>(null)
-  const [comparison, setComparison] = useState("Split view")
-  const [expanded, setExpanded] = useState(false)
-  const [opacity, setOpacity] = useState(100)
-  const videoInput = useRef<HTMLInputElement>(null)
-  const {
-    imageUrl,
-    imageName,
-    imageError,
-    video,
-    videoBusy,
-    videoTime,
-    frameRevision,
-    chooseVideo,
-    selectVideoFrame,
-    chooseImage,
-    reference,
-    setVideoTime,
-    displayError,
-  } = usePreviewMedia(referenceImage)
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    const context = canvas?.getContext("2d", { willReadFrequently: true })
-    if (!canvas || !context) return
-
-    const draw = (image: HTMLImageElement) => {
-      context.clearRect(0, 0, canvas.width, canvas.height)
-      const scale = Math.min(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight)
-      const width = image.naturalWidth * scale
-      const height = image.naturalHeight * scale
-      context.drawImage(image, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height)
-
-      if (comparison === "Original" || !preview?.overlays.length) return
-      const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
-      // ponytail: 960px illustration scans bands per pixel; use a worker if editing lags.
-      for (let offset = 0; offset < pixels.data.length; offset += 4) {
-        if (
-          pixels.data[offset + 3] === 0 ||
-          (comparison === "Split view" && (offset / 4) % canvas.width < canvas.width / 2)
-        )
-          continue
-        const red = pixels.data[offset] / 255
-        const green = pixels.data[offset + 1] / 255
-        const blue = pixels.data[offset + 2] / 255
-        const encodedLuminance = red * 0.2126 + green * 0.7152 + blue * 0.0722
-        const linearLuminance = srgbToLinear(red) * 0.2126 + srgbToLinear(green) * 0.7152 + srgbToLinear(blue) * 0.0722
-        const exposure =
-          preview.setup.band_mode === "ire" ? encodedLuminance * 100 : Math.log2(Math.max(linearLuminance, 1e-6) / 0.18)
-        const overlay = overlayForExposure(preview.setup, exposure)
-        if (!overlay && preview.setup.monochrome) {
-          const grey = Math.round(encodedLuminance * 255)
-          for (let channel = 0; channel < 3; channel += 1) {
-            pixels.data[offset + channel] = pixels.data[offset + channel] * (1 - opacity / 100) + (grey * opacity) / 100
-          }
-        }
-        if (overlay) {
-          const alpha = opacity / 100
-          pixels.data[offset] = pixels.data[offset] * (1 - alpha) + Number.parseInt(overlay.slice(1, 3), 16) * alpha
-          pixels.data[offset + 1] =
-            pixels.data[offset + 1] * (1 - alpha) + Number.parseInt(overlay.slice(3, 5), 16) * alpha
-          pixels.data[offset + 2] =
-            pixels.data[offset + 2] * (1 - alpha) + Number.parseInt(overlay.slice(5, 7), 16) * alpha
-        }
-      }
-      context.putImageData(pixels, 0, 0)
-    }
-
-    const image = new Image()
-    image.onload = () => draw(image)
-    image.onerror = () => displayError("This image could not be displayed. Choose another still image.")
-    image.src = imageUrl
-    return () => {
-      image.onload = null
-      image.onerror = null
-    }
-  }, [imageUrl, comparison, opacity, preview, expanded, displayError])
-
-  const content = (
-    <div className="grid min-w-0 gap-3">
-      {!camera && (
-        <>
-          <canvas
-            ref={canvasRef}
-            className="aspect-video w-full rounded-md bg-black"
-            height="540"
-            width="960"
-            aria-label={`Demonstration image: ${comparison}`}
-          />
-          <RadioChoices value={comparison} onChange={setComparison} className="flex-row flex-wrap">
-            <legend className="mb-2 w-full text-sm font-medium">Compare demonstration</legend>
-            {["Original", "Split view", "Band colors"].map((choice) => (
-              <RadioChoice key={choice} value={choice} className="relative">
-                {choice}
-              </RadioChoice>
-            ))}
-          </RadioChoices>
-          {comparison === "Split view" && (
-            <p className="text-xs text-muted-foreground">Original on the left. Band colors on the right.</p>
-          )}
-          <label className="grid gap-2 text-sm font-medium">
-            Viewing opacity · {opacity}%
-            <Slider
-              aria-label="Viewing opacity"
-              min={0}
-              max={100}
-              value={opacity}
-              onValueChange={(value) => setOpacity(value as number)}
-            />
-          </label>
-          <p className="text-xs text-muted-foreground">Opacity changes this view only, never the exported LUT.</p>
-        </>
-      )}
-      <div className="flex flex-wrap gap-2">
-        {!camera && (
-          <Button type="button" variant="outline" onClick={() => inputRef.current?.click()}>
-            <ImagePlus data-icon="inline-start" aria-hidden="true" />
-            Choose image
-          </Button>
-        )}
-        <Button type="button" variant="outline" onClick={() => videoInput.current?.click()}>
-          <VideoIcon data-icon="inline-start" aria-hidden="true" />
-          Choose video
-        </Button>
-        {!camera && imageUrl !== referenceImage && (
-          <Button type="button" variant="ghost" onClick={() => reference()}>
-            <ImageIcon data-icon="inline-start" aria-hidden="true" />
-            Reference photo
-          </Button>
-        )}
-        <input
-          ref={inputRef}
-          className="sr-only"
-          tabIndex={-1}
-          aria-label="Choose demonstration still image"
-          type="file"
-          accept="image/*"
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            if (file) void chooseImage(file)
-            event.target.value = ""
-          }}
-        />
-        <input
-          ref={videoInput}
-          className="sr-only"
-          tabIndex={-1}
-          aria-label={camera ? "Choose local camera video" : "Choose local demonstration video"}
-          type="file"
-          accept=".mp4,.mov,.mkv"
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            if (file) void chooseVideo(file)
-            event.target.value = ""
-          }}
-        />
-      </div>
-      <p className="break-all text-xs text-muted-foreground" role="status">
-        {camera && !video ? "No camera video selected." : imageName} ·{" "}
-        {camera || video
-          ? "Video stays on this computer in temporary server storage."
-          : "Still images stay in this browser session. Maximum 25 MB."}
-      </p>
-      <p className="text-xs text-muted-foreground">
-        Video: MP4/MOV/MKV, H.264, HEVC, ProRes 422 or FFV1. Progressive, square pixels, no rotation. Up to 256 MB, 1920
-        × 1080, 120 seconds and 10,000 frames. Processing limit: 60 seconds per stage. One video per app launch; expires
-        after 15 idle minutes.
-      </p>
-      <p role="status" className="empty:hidden text-sm">
-        {videoBusy}
-      </p>
-      {videoBusy && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => reference("Video cancelled and temporary data released.")}
-          >
-            <X data-icon="inline-start" aria-hidden="true" />
-            Cancel video
-          </Button>
-        </div>
-      )}
-      {video && (
-        <div className="grid gap-3 rounded-md border p-3">
-          <label className="grid gap-2 text-sm">
-            Requested relative time in seconds
-            <NumberField
-              min={0}
-              step={0.001}
-              value={videoTime === "" ? null : Number(videoTime)}
-              onValueChange={(value) => setVideoTime(value === null ? "" : String(value))}
-              disabled={!!videoBusy}
-            >
-              <NumberFieldGroup>
-                <NumberFieldInput className={fieldClass} />
-              </NumberFieldGroup>
-            </NumberField>
-          </label>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!!videoBusy || !videoTime.trim()}
-              onClick={() => void selectVideoFrame({ time: videoTime })}
-            >
-              <Check data-icon="inline-start" aria-hidden="true" />
-              Select frame
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!!videoBusy || video.frame.index === 0}
-              onClick={() => void selectVideoFrame({ index: video.frame.index - 1 })}
-            >
-              <ChevronLeft data-icon="inline-start" aria-hidden="true" />
-              Previous frame
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!!videoBusy || video.frame.index + 1 === video.frame.count}
-              onClick={() => void selectVideoFrame({ index: video.frame.index + 1 })}
-            >
-              <ChevronRight data-icon="inline-start" aria-hidden="true" />
-              Next frame
-            </Button>
-            <Button type="button" variant="ghost" onClick={() => reference()}>
-              <X data-icon="inline-start" aria-hidden="true" />
-              Release video
-            </Button>
-          </div>
-          <p role="status" className="text-sm">
-            Selected {video.frame.seconds.toFixed(6)} s · exact {video.frame.relative_time} s · frame{" "}
-            {video.frame.index + 1} of {video.frame.count}. PTS {video.frame.pts}, time base {video.frame.time_base};
-            first PTS {video.frame.first_pts}.
-          </p>
-          <p className="text-xs text-muted-foreground">
-            First decoded presentation frame at or after the request. Previous/Next follows decoded frames, including
-            variable frame rate.
-          </p>
-          <InlineDisclosure triggerClassName="text-sm" title={"Reported by file"}>
-            <dl className="mt-2 grid gap-2 text-xs">
-              {[
-                "codec_name",
-                "profile",
-                "width",
-                "height",
-                "pix_fmt",
-                "color_range",
-                "color_space",
-                "color_transfer",
-                "color_primaries",
-                "chroma_location",
-                "sample_aspect_ratio",
-                "field_order",
-                "tags",
-                "side_data_list",
-              ].map((key) => (
-                <div key={key} className="break-all">
-                  <dt className="font-medium">{key.replaceAll("_", " ")}</dt>
-                  <dd>
-                    Stream: {JSON.stringify(video.facts.stream[key] ?? "unknown")} · Frame:{" "}
-                    {JSON.stringify(video.facts.frame[key] ?? "unknown")}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-            <p className="mt-2 text-xs">
-              Decoded component depth: {video.source.precision_bits} bits. Camera profile suggestions: none. Missing
-              metadata stays unknown; codec and matrix do not identify camera gamma or gamut.
-            </p>
-          </InlineDisclosure>
-          {!camera && (
-            <InlineDisclosure triggerClassName="text-sm" title={"Demonstration decoding assumptions"}>
-              <p className="mt-2 text-xs">
-                Unconfirmed matrix {video.provenance.matrix}, range {video.provenance.range}, chroma location{" "}
-                {video.provenance.chroma_location}. Supported frame tags take precedence over stream tags; missing or
-                unsupported tags use BT.709 / limited / left for this illustration.
-              </p>
-              <p className="mt-2 text-xs">
-                {video.provenance.view} Native {video.source.pixel_format} samples are retained separately for later
-                verification. No exported LUT has been applied.
-              </p>
-            </InlineDisclosure>
-          )}
-        </div>
-      )}
-      {imageError && (
-        <Alert variant="error">
-          <AlertDescription>{imageError}</AlertDescription>
-        </Alert>
-      )}
-      {camera && video && !videoBusy && !imageError && (
-        <CameraVerification key={`${video.source_id}:${frameRevision}`} {...camera} video={video} />
-      )}
-    </div>
-  )
-
-  return (
-    <aside
-      tabIndex={0}
-      className="min-w-0 self-start @min-[64rem]:sticky @min-[64rem]:top-6"
-      aria-label={camera ? "Camera video selection" : "Demonstration preview"}
-      onKeyDown={(event) => {
-        if (
-          event.defaultPrevented ||
-          event.nativeEvent.isComposing ||
-          isTypingTarget(event.target) ||
-          event.altKey ||
-          event.ctrlKey ||
-          event.metaKey
-        )
-          return
-        if (camera && event.target instanceof Element && event.target.closest("dialog")) return
-        if (!camera && !expanded && event.key.toLowerCase() === "f") {
-          event.preventDefault()
-          expandRef.current?.click()
-        } else if (video && !videoBusy && !event.repeat && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
-          event.preventDefault()
-          const next = Math.max(
-            0,
-            Math.min(
-              video.frame.count - 1,
-              video.frame.index + (event.key === "ArrowLeft" ? -1 : 1) * (event.shiftKey ? 10 : 1),
-            ),
-          )
-          if (next !== video.frame.index) void selectVideoFrame({ index: next })
-        }
-      }}
-    >
-      <Card className="overflow-hidden border-white/15 bg-card/95 shadow-2xl backdrop-blur">
-        <CardHeader className="flex flex-wrap items-center justify-between gap-3 py-3">
-          <div>
-            <CardTitle className="text-base">{camera ? "Camera video frame" : "Demonstration"}</CardTitle>
-            <CardDescription>
-              {camera
-                ? "Select a native frame, confirm its interpretation, then verify."
-                : "Illustrative band colors on an image or selected video frame."}
-            </CardDescription>
-          </div>
-          <Button
-            ref={expandRef}
-            aria-keyshortcuts="f"
-            hidden={!!camera}
-            type="button"
-            variant="ghost"
-            onClick={() => setExpanded(true)}
-          >
-            <Expand data-icon="inline-start" aria-hidden="true" />
-            Expand preview
-          </Button>
-        </CardHeader>
-        <CardContent className="grid gap-3 pb-4">
-          {!camera && (
-            <p className="text-sm text-muted-foreground">
-              A graded image cannot verify original camera exposure. This demonstration illustrates relative brightness
-              and band colors; it does not apply the exported LUT.
-            </p>
-          )}
-          {!expanded && content}
-        </CardContent>
-      </Card>
-      <PreviewDialog
-        open={expanded}
-        onClose={() => setExpanded(false)}
-        title="Expanded demonstration"
-        closeLabel="Close preview"
-        returnFocus={expandRef}
-      >
-        <p className="mb-3 text-sm text-muted-foreground">
-          Illustration only. A graded image cannot verify original camera exposure; this does not apply the exported
-          LUT.
-        </p>
-        {expanded && content}
-      </PreviewDialog>
-    </aside>
-  )
-}
-
-function WorkbenchPreview({
-  preview,
-  setup,
-  catalog,
-  browserOnly,
-}: {
-  preview: Preview | null
-  setup: Setup
-  catalog: Catalog
-  browserOnly: boolean
-}) {
-  const [mode, setMode] = useState("Camera-matched")
-  const [sourceKind, setSourceKind] = useState("Still")
-  if (browserOnly) return <BrowserVerification setup={setup} />
-  return (
-    <div className="grid min-w-0 self-start gap-3 @min-[64rem]:sticky @min-[64rem]:top-6">
-      <RadioChoices value={mode} onChange={setMode} className="flex-row flex-wrap">
-        <legend className="mb-2 w-full text-sm font-medium">Preview mode</legend>
-        {["Demonstration", "Camera-matched"].map((choice) => (
-          <RadioChoice key={choice} value={choice}>
-            {choice}
-          </RadioChoice>
-        ))}
-      </RadioChoices>
-      {mode === "Camera-matched" && (
-        <RadioChoices value={sourceKind} onChange={setSourceKind} className="flex-row flex-wrap gap-3">
-          <legend className="w-full">Camera source</legend>
-          {["Still", "Video"].map((kind) => (
-            <RadioChoice key={kind} value={kind} className="border-0 px-0 has-checked:bg-transparent">
-              {kind}
-            </RadioChoice>
-          ))}
-        </RadioChoices>
-      )}
-      {mode === "Demonstration" ? (
-        <LutImagePreview key="demo" preview={preview} />
-      ) : sourceKind === "Video" ? (
-        <LutImagePreview
-          key="camera"
-          preview={null}
-          camera={{ setup, interpretations: catalog.source_interpretations ?? {} }}
-        />
-      ) : (
-        <CameraVerification setup={setup} interpretations={catalog.source_interpretations ?? {}} />
-      )}
-    </div>
-  )
 }
 
 declare global {
@@ -619,97 +143,32 @@ export function App() {
     setupLoads.current = controller
     return () => controller.abort()
   }, [])
-  const [preview, setPreview] = useState<Preview | null>(null)
-  const [validationError, setValidationError] = useState("")
-  const [status, setStatus] = useState("")
-  const [saveStatus, setSaveStatus] = useState("")
-  const setLoadStatus = (value: string) => dispatch({ type: "load-status", value })
+  const { preview, problem } = useSetupPreview(runtime, setup)
+  const lutExport = useLutExport(runtime, setup)
+  const { isGenerating } = lutExport
   const setBandStatus = (value: string) => dispatch({ type: "band-status", value })
-  const [deletingPreset, setDeletingPreset] = useState(false)
-  const [isGenerating, setIsGenerating] = useState(false)
-  const workerRef = useRef<AbortController | null>(null)
-  const [setupPresets, setSetupPresets] = useState<SetupPreset[]>([])
-  const [presetsBlocked, setPresetsBlocked] = useState(true)
-  const [sessionReady, setSessionReady] = useState(false)
+  const library = useSetupLibrary(setup, (value) => dispatch({ type: "load-status", value }))
   const [startingLut, setStartingLut] = useState(false)
   const [returningToEditor, setReturningToEditor] = useState(false)
   const [newLutError, setNewLutError] = useState("")
   const [workspaceId, setWorkspaceId] = useState(0)
   const newLutTrigger = useRef<HTMLElement | null>(null)
-  const [exportDestination, setExportDestination] = useState<ExportDestination>("general")
-  const [sessionBlocked, setSessionBlocked] = useState(false)
-  const [sessionStatus, setSessionStatus] = useState("")
-  const sessionProblem = sessionBlocked || /^(Could not|Session not saved)/.test(sessionStatus)
-  const [sessionRetry, setSessionRetry] = useState(0)
-  useEffect(() => {
-    const controller = new AbortController()
-    void Effect.runPromise(
-      Effect.all({
-        presets: Effect.result(readSetupPresets(() => window.localStorage)),
-        session: Effect.result(readWorkspaceSession(() => window.localStorage)),
-      }),
-      { signal: controller.signal },
-    )
-      .then(({ presets, session }) => {
-        if (controller.signal.aborted) return
-        if (Result.isSuccess(presets)) {
-          setSetupPresets(presets.success)
-          setPresetsBlocked(false)
-        } else dispatch({ type: "load-status", value: presets.failure.message })
-        if (Result.isFailure(session)) {
-          setSessionBlocked(true)
-          setSessionStatus(session.failure.message)
-        } else if (session.success) {
-          dispatch({ type: "load-start", request: -1 })
-          dispatch({
-            type: "load-commit",
-            request: -1,
-            setup: session.success,
-            message: "Last session restored. Reselect any camera media to verify; media files are not stored.",
-          })
-          setSessionStatus("Last session restored on this device.")
-        } else if (!window.LUT_BUILDER_SETUP) {
-          setStartingLut(true)
-        }
-        setSessionReady(true)
+  const readSession = useCallback((restored: Setup | null) => {
+    if (restored) {
+      dispatch({ type: "load-start", request: -1 })
+      dispatch({
+        type: "load-commit",
+        request: -1,
+        setup: restored,
+        message: "Last session restored. Reselect any camera media to verify; media files are not stored.",
       })
-      .catch(() => {
-        /* An aborted mount must not replace the next mount's state. */
-      })
-    return () => controller.abort()
+    } else if (!window.LUT_BUILDER_SETUP) setStartingLut(true)
   }, [])
-  useEffect(() => {
-    if (!sessionReady || sessionBlocked || isLoadingSetup || startingLut) return
-    const controller = new AbortController()
-    const timer = window.setTimeout(() => {
-      void Effect.runPromise(Effect.result(writeWorkspaceSession(() => window.localStorage, setup)), {
-        signal: controller.signal,
-      })
-        .then((result) => {
-          if (controller.signal.aborted) return
-          setSessionStatus(
-            Result.isFailure(result)
-              ? result.failure.message
-              : "Session saved on this device. Media must be reselected after reopening.",
-          )
-        })
-        .catch(() => undefined)
-    }, 500)
-    return () => {
-      window.clearTimeout(timer)
-      controller.abort()
-    }
-  }, [setup, sessionReady, sessionBlocked, isLoadingSetup, sessionRetry, startingLut])
-  const [presetName, setPresetName] = useState("")
-  const [selectedPreset, setSelectedPreset] = useState("")
-  const replacingPreset = setupPresets.some(
-    (preset) => preset.name.toLocaleLowerCase() === presetName.trim().toLocaleLowerCase(),
-  )
+  const session = useWorkspaceSession({ setup, paused: isLoadingSetup || startingLut, onRead: readSession })
   const [stopIncrement, setStopIncrement] = useState<1 | 0.5 | 0.25>(0.25)
   const [graphRange, setGraphRange] = useState(7)
   const [paletteRevision, setPaletteRevision] = useState(0)
   const [removingBandIndex, setRemovingBandIndex] = useState<number | null>(null)
-  const importInput = useRef<HTMLInputElement>(null)
   const colorTrigger = useRef<HTMLButtonElement>(null)
   const setPalettePreview = useCallback(
     (value: PalettePreview | null) => dispatch({ type: "palette-preview", value }),
@@ -730,28 +189,6 @@ export function App() {
     dispatch({ type: "select", selection: index })
     if (index !== selectedBand) setRemovingBandIndex(null)
   }
-
-  useEffect(() => {
-    if (!runtime.capabilities.remotePreview) return
-    const controller = new AbortController()
-    const timer = window.setTimeout(async () => {
-      try {
-        const next = await Effect.runPromise(runtime.preview(setup), { signal: controller.signal })
-        if (!controller.signal.aborted) {
-          setPreview(next)
-          setValidationError("")
-        }
-      } catch (error) {
-        if (!controller.signal.aborted) {
-          setValidationError(error instanceof Error ? error.message : "Preview failed")
-        }
-      }
-    }, 250)
-    return () => {
-      controller.abort()
-      window.clearTimeout(timer)
-    }
-  }, [setup, runtime])
 
   function patchSetup(changes: Partial<Setup>) {
     dispatch({ type: "patch", changes })
@@ -776,67 +213,8 @@ export function App() {
     } else setBandStatus("No non-overlapping band position is available.")
   }
 
-  async function generate() {
-    if (isGenerating || isLoadingSetup) return
-    if (exportCompatibility(setup, exportDestination).length) return
-    setIsGenerating(true)
-    setStatus(`Generating ${setup.cube_size}³ LUT…`)
-    const controller = runtime.capabilities.cancellableGeneration ? new AbortController() : null
-    if (controller) workerRef.current = controller
-    try {
-      const outcome = await Effect.runPromise(
-        Effect.result(
-          runtime.generate(setup, destinationFilename(setup, exportDestination), (progress) => {
-            setStatus(`Generating ${setup.cube_size}³ LUT… ${Math.floor(progress * 10) * 10}%`)
-          }),
-        ),
-        { signal: controller?.signal },
-      )
-      if (Result.isFailure(outcome)) throw outcome.failure
-      const artifact = outcome.success
-      const link = document.createElement("a")
-      const url = URL.createObjectURL(artifact.blob)
-      link.href = url
-      link.download = artifact.filename
-      link.click()
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-      setStatus(browserOnly ? "LUT downloaded. Calculations stayed on this device." : "LUT downloaded.")
-    } catch (error) {
-      setStatus(
-        controller?.signal.aborted
-          ? "Generation cancelled."
-          : error instanceof Error
-            ? error.message
-            : "Generation failed",
-      )
-    } finally {
-      if (workerRef.current === controller) workerRef.current = null
-      setIsGenerating(false)
-    }
-  }
-
-  async function importFile(file: File) {
-    await Effect.runPromise(setupReplacement.file(file), { signal: setupLoads.current?.signal }).catch(() => undefined)
-  }
-
-  function downloadConfig() {
-    const link = document.createElement("a")
-    link.href = URL.createObjectURL(new Blob([exportSetup(setup)], { type: "application/json" }))
-    link.download = outputFilename(setup).replace(/\.cube$/i, ".json")
-    link.click()
-    URL.revokeObjectURL(link.href)
-    setSaveStatus("Setup file exported.")
-  }
-
-  function saveCurrentPreset() {
-    if (presetsBlocked) return
-    void Effect.runPromise(saveSetupPreset(() => window.localStorage, setupPresets, presetName, setup))
-      .then((next) => {
-        setSetupPresets(next)
-        setPresetName("")
-        setSaveStatus("Named LUT setup saved in this browser.")
-      })
-      .catch((error: unknown) => setSaveStatus(error instanceof Error ? error.message : "Could not save this preset."))
+  function loadSetup(load: Effect.Effect<boolean>) {
+    void Effect.runPromise(load, { signal: setupLoads.current?.signal }).catch(() => undefined)
   }
 
   function applySelectedExposurePreset(preset: ExposurePreset, arrangement?: BandPreset) {
@@ -848,79 +226,7 @@ export function App() {
     toast.add({ title: "Preset applied", description: "Edit or undo in Bands.", type: "success" })
   }
 
-  async function loadPreset() {
-    const preset = setupPresets.find((item) => item.name === selectedPreset)
-    if (!preset) return
-    await Effect.runPromise(setupReplacement.preset(preset), { signal: setupLoads.current?.signal }).catch(
-      () => undefined,
-    )
-  }
-
-  function removePreset() {
-    if (presetsBlocked) return
-    void Effect.runPromise(deleteSetupPreset(() => window.localStorage, setupPresets, selectedPreset))
-      .then((next) => {
-        setSetupPresets(next)
-        setSelectedPreset("")
-        setDeletingPreset(false)
-        setLoadStatus("Named LUT setup deleted from this browser.")
-      })
-      .catch((error: unknown) =>
-        setLoadStatus(
-          error instanceof Error
-            ? error.message
-            : "Could not update browser storage. Export your setup as JSON to keep a copy.",
-        ),
-      )
-  }
-
-  function downloadSessionBackup() {
-    void Effect.runPromise(workspaceSessionBackup(() => window.localStorage))
-      .then((raw) => {
-        if (raw === null)
-          return setSessionStatus("No saved session backup is available. Export your current setup instead.")
-        const url = URL.createObjectURL(new Blob([raw], { type: "application/json" }))
-        const link = document.createElement("a")
-        link.href = url
-        link.download = "lut-builder-session-backup.json"
-        link.click()
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-      })
-      .catch((error: unknown) =>
-        setSessionStatus(error instanceof Error ? error.message : "Could not read the saved session."),
-      )
-  }
-
-  function downloadPresetsBackup() {
-    void Effect.runPromise(setupPresetsBackup(() => window.localStorage))
-      .then((raw) => {
-        if (raw === null) return setLoadStatus("No saved library backup is available.")
-        const url = URL.createObjectURL(new Blob([raw], { type: "application/json" }))
-        const link = document.createElement("a")
-        link.href = url
-        link.download = "lut-builder-saved-library-backup.json"
-        link.click()
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-      })
-      .catch((error: unknown) =>
-        setLoadStatus(error instanceof Error ? error.message : "Could not download the saved library."),
-      )
-  }
-
-  function replaceDamagedLibrary() {
-    void Effect.runPromise(deleteSetupPreset(() => window.localStorage, [], ""))
-      .then(() => {
-        setSetupPresets([])
-        setSelectedPreset("")
-        setPresetsBlocked(false)
-        setLoadStatus("Saved library replaced. Import individual setups from your backup to recover them.")
-      })
-      .catch((error: unknown) =>
-        setLoadStatus(error instanceof Error ? error.message : "Could not replace the saved library."),
-      )
-  }
-
-  const locked = isGenerating || isLoadingSetup || !sessionReady
+  const locked = isGenerating || isLoadingSetup || !session.ready
   const beginEdit = () => dispatch({ type: "begin" })
   const endEdit = () => dispatch({ type: "end" })
   const statusBar = (
@@ -1000,7 +306,7 @@ export function App() {
               </RadioChoices>
             </>
           }
-          illustration={() => (
+          illustration={(showing) => (
             <section id="photo-result" className="flex min-w-0 flex-col gap-4">
               <h3 className="text-base font-semibold">Quick illustration</h3>
               <p className="text-sm text-muted-foreground">
@@ -1009,6 +315,7 @@ export function App() {
               <ReferencePreview
                 setup={palettePreview?.valid ? palettePreview.setup : setup}
                 draft={Boolean(palettePreview?.valid)}
+                active={showing && !startingLut}
               />
             </section>
           )}
@@ -1038,7 +345,7 @@ export function App() {
                     editSetup(
                       (current) =>
                         setup.fill_mode
-                          ? updateFillBoundary(current, index, stop, movementIncrement)
+                          ? updateFillBoundary(current, index, stop)
                           : updateBand(current, index, { stop }),
                       index,
                     )
@@ -1057,130 +364,22 @@ export function App() {
           )}
           feedback={
             <>
-              {sessionReady && presetsBlocked && loadStatus && (
-                <Alert variant="error" className="p-3">
-                  <AlertDescription>{loadStatus}</AlertDescription>
-                </Alert>
-              )}
-              {sessionProblem && (
-                <p className="workspace-session-error" role="alert">
-                  {sessionStatus}
-                </p>
-              )}
-              {sessionBlocked && (
-                <div className="grid gap-2 p-3">
-                  <Button type="button" variant="outline" onClick={downloadSessionBackup}>
-                    <Download data-icon="inline-start" aria-hidden="true" />
-                    Download saved session backup
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      setSessionBlocked(false)
-                      setSessionRetry((value) => value + 1)
-                    }}
-                  >
-                    <RefreshCw data-icon="inline-start" aria-hidden="true" />
-                    Replace saved session with current setup
-                  </Button>
-                </div>
-              )}
-              {!sessionBlocked && sessionStatus.startsWith("Could not") && (
-                <Button type="button" variant="outline" onClick={() => setSessionRetry((value) => value + 1)}>
-                  <RefreshCw data-icon="inline-start" aria-hidden="true" />
-                  Retry session save
-                </Button>
-              )}
+              <LibraryProblem library={library} />
+              <SessionProblem session={session} />
             </>
           }
         >
           <WorkspacePanel value="files">
-            <p className="workspace-session-status" role="status">
-              {!sessionProblem ? sessionStatus || (!sessionReady ? "Restoring workspace…" : "") : ""}
-            </p>
-            <div
-              className={loadStatus || isLoadingSetup || previousSetup ? "workspace-feedback" : "sr-only"}
-              role="group"
-              aria-label="Setup loading feedback"
-            >
-              <p role="status" className="text-sm">
-                {isLoadingSetup ? "Loading setup…" : loadStatus}
-              </p>
-              {previousSetup && (
-                <Button type="button" variant="outline" onClick={setupReplacement.restore}>
-                  <History data-icon="inline-start" aria-hidden="true" />
-                  Restore previous setup
-                </Button>
-              )}
-            </div>
-            <section aria-label="Load setup">
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                <label className="grid gap-1 text-sm font-medium">
-                  Saved setup in this browser
-                  <NativeSelect
-                    id="saved-setup"
-                    className={fieldClass}
-                    value={selectedPreset}
-                    onChange={(event) => {
-                      setSelectedPreset(event.target.value)
-                      setDeletingPreset(false)
-                    }}
-                  >
-                    <option value="">Choose a setup</option>
-                    {setupPresets.map((preset) => (
-                      <option key={preset.name} value={preset.name}>
-                        {preset.name}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                </label>
-                <div className="flex flex-wrap items-end gap-2">
-                  <Button type="button" variant="outline" disabled={!selectedPreset} onClick={() => void loadPreset()}>
-                    <FolderOpen data-icon="inline-start" aria-hidden="true" />
-                    Load setup
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={deletingPreset ? "destructive" : "ghost"}
-                    disabled={!selectedPreset}
-                    onClick={() => (deletingPreset ? removePreset() : setDeletingPreset(true))}
-                  >
-                    <Trash2 data-icon="inline-start" aria-hidden="true" />
-                    {deletingPreset ? "Confirm delete setup" : "Delete setup"}
-                  </Button>
-                  {deletingPreset && (
-                    <Button type="button" variant="outline" onClick={() => setDeletingPreset(false)}>
-                      <X data-icon="inline-start" aria-hidden="true" />
-                      Keep setup
-                    </Button>
-                  )}
-                  <Button type="button" variant="outline" onClick={() => importInput.current?.click()}>
-                    <Upload data-icon="inline-start" aria-hidden="true" />
-                    Import setup file
-                  </Button>
-                  <input
-                    ref={importInput}
-                    className="sr-only"
-                    tabIndex={-1}
-                    aria-label="Import setup JSON file"
-                    type="file"
-                    accept="application/json,.json"
-                    onChange={(event) => {
-                      const file = event.target.files?.[0]
-                      if (file) void importFile(file)
-                      event.target.value = ""
-                    }}
-                  />
-                </div>
-                {deletingPreset && (
-                  <p role="alert" className="text-sm sm:col-span-2">
-                    Delete “{selectedPreset}” from this browser? This cannot be undone. Your current editing setup will
-                    stay open.
-                  </p>
-                )}
-              </div>
-            </section>
+            <SessionStatusLine status={session.status} />
+            <LoadSetup
+              library={library}
+              loadStatus={loadStatus}
+              isLoading={isLoadingSetup}
+              canRestore={Boolean(previousSetup)}
+              onLoad={(preset) => loadSetup(setupReplacement.preset(preset))}
+              onImport={(file) => loadSetup(setupReplacement.file(file))}
+              onRestore={setupReplacement.restore}
+            />
           </WorkspacePanel>
           <WorkspacePanel value="configuration">
             <div id="configuration" className="workspace-settings-core scroll-mt-6">
@@ -1349,9 +548,11 @@ export function App() {
                       {warning}
                     </p>
                   ))}
-                  {validationError && (
-                    <Alert variant="error">
-                      <AlertDescription>{validationError}</AlertDescription>
+                  {problem && (
+                    <Alert variant={problem.kind === "invalid" ? "error" : "warning"}>
+                      <AlertDescription>
+                        {problem.kind === "invalid" ? problem.message : `Preview unavailable: ${problem.message}`}
+                      </AlertDescription>
                     </Alert>
                   )}
                   {mobile && statusBar}
@@ -1528,169 +729,20 @@ export function App() {
             </section>
           </WorkspacePanel>
           <WorkspacePanel value="files">
-            <Card>
-              <CardHeader>
-                <CardTitle className="workspace-section-heading">
-                  <h2>Save setup · optional</h2>
-                </CardTitle>
-                <CardDescription>Keep your settings for next time.</CardDescription>
-              </CardHeader>
-              <CardContent className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] items-end gap-3">
-                <label className="grid gap-1 text-sm font-medium">
-                  Preset name
-                  <Input
-                    id="setup-name"
-                    className={fieldClass}
-                    value={presetName}
-                    onChange={(event) => setPresetName(event.target.value)}
-                    maxLength={80}
-                  />
-                </label>
-                <Button type="button" variant="outline" disabled={presetsBlocked} onClick={saveCurrentPreset}>
-                  <Save data-icon="inline-start" aria-hidden="true" />
-                  {replacingPreset ? "Replace saved setup" : "Save current setup"}
-                </Button>
-                {presetsBlocked && sessionReady && (
-                  <div className="grid gap-2 sm:col-span-2">
-                    <p className="text-sm">
-                      Saved setups could not be read. Saving is blocked to protect your existing work. Download the raw
-                      library backup before replacing it; replacement deletes every saved entry. Your current session is
-                      kept separately.
-                    </p>
-                    <Button type="button" variant="outline" onClick={downloadPresetsBackup}>
-                      <Download data-icon="inline-start" aria-hidden="true" />
-                      Download saved library backup
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="border-destructive/40 text-foreground"
-                      onClick={replaceDamagedLibrary}
-                    >
-                      <Trash2 data-icon="inline-start" aria-hidden="true" />
-                      Replace saved library with an empty library
-                    </Button>
-                  </div>
-                )}
-                <Button type="button" variant="outline" onClick={downloadConfig}>
-                  <Download data-icon="inline-start" aria-hidden="true" />
-                  Export setup file
-                </Button>
-                {replacingPreset && (
-                  <p className="text-sm sm:col-span-2">
-                    A setup named “{presetName.trim()}” is already saved. Replacing it overwrites that saved copy.
-                  </p>
-                )}
-                <p role="status" className="text-sm sm:col-span-2">
-                  {saveStatus}
-                </p>
-              </CardContent>
-            </Card>
+            <SaveSetup library={library} />
           </WorkspacePanel>
           <WorkspacePanel value="export">
-            <aside className="grid min-w-0 gap-6" aria-label="LUT output">
-              <Card id="export" className="scroll-mt-6">
-                <CardContent className="grid gap-2">
-                  <ExportHandoff
-                    setup={setup}
-                    destination={exportDestination}
-                    onDestination={setExportDestination}
-                    onCameraSettings={() =>
-                      patchSetup({ profile: "Panasonic V-Log", cube_size: 33, legal_range: false })
-                    }
-                  />
-                  <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                    Output · {setup.cube_size}³ .cube
-                  </span>
-                  <output className="break-all font-mono text-sm" aria-label="Output filename preview">
-                    {destinationFilename(setup, exportDestination)}
-                  </output>
-                  <p className="text-sm">
-                    {setup.profile} → {setup.target}
-                    {setup.imported_lut ? ` / ${setup.imported_lut.output_transfer}` : ""}
-                  </p>
-                  <p className="text-sm">
-                    {setup.legal_range ? "Legal/video range" : "Full range"} ·{" "}
-                    {setup.band_mode === "stops" ? "Exposure stops" : "IRE"} ·{" "}
-                    {setup.fill_mode ? "Fill zones" : setup.monochrome ? "Bands on monochrome" : "Bands on color"}
-                  </p>
-                  <BandStrip setup={setup} minimum={graphMinimum} maximum={graphMaximum} />
-                  <ul aria-label="Output band colors and boundaries" className="grid gap-1">
-                    {setup.bands.map((band, index) => (
-                      <li key={index} className="flex items-center gap-2 text-xs">
-                        <span
-                          aria-hidden="true"
-                          className="size-3 shrink-0 rounded-sm"
-                          style={{ backgroundColor: band.color }}
-                        />
-                        <span>{formatBandRange(setup, index)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  {[
-                    [setup.low_signal_warning, "Low recorded signal", setup.low_signal_hex],
-                    [setup.high_signal_warning, "High recorded signal", setup.high_signal_hex],
-                  ].map(
-                    ([enabled, label, color]) =>
-                      enabled && (
-                        <p key={String(label)} className="flex items-center gap-2 text-xs">
-                          <span
-                            aria-hidden="true"
-                            className="size-3 rounded-full border"
-                            style={{ backgroundColor: String(color) }}
-                          />
-                          {label}
-                        </p>
-                      ),
-                  )}
-                  {palettePreview && (
-                    <div className="grid gap-2">
-                      <p className="text-xs text-muted-foreground" role="status">
-                        Your palette preview is not applied. This download uses the current band colors.
-                      </p>
-                      <Button type="button" variant="outline" data-workspace-action="review-palette">
-                        Review palette
-                      </Button>
-                    </div>
-                  )}
-                  {browserOnly && (
-                    <p className="text-xs text-muted-foreground">
-                      Generated on this device. Export JSON to back up your setup; browser storage does not sync and may
-                      be cleared.
-                    </p>
-                  )}
-                </CardContent>
-                <CardFooter className="flex flex-wrap gap-3">
-                  <Button
-                    size="lg"
-                    className="w-full"
-                    disabled={
-                      isGenerating ||
-                      Boolean(validationError) ||
-                      exportCompatibility(setup, exportDestination).length > 0
-                    }
-                    onClick={generate}
-                  >
-                    {isGenerating ? (
-                      <Spinner data-icon="inline-start" />
-                    ) : (
-                      <Download data-icon="inline-start" aria-hidden="true" />
-                    )}
-                    {isGenerating ? "Generating…" : "Download LUT"}
-                  </Button>
-                  <p className="min-h-5 w-full text-sm text-muted-foreground" role="status" aria-live="polite">
-                    {status}
-                  </p>
-                </CardFooter>
-              </Card>
-            </aside>
+            <ExportPanel
+              setup={setup}
+              lutExport={lutExport}
+              problem={problem}
+              hasPaletteDraft={Boolean(palettePreview)}
+              minimum={graphMinimum}
+              maximum={graphMaximum}
+              onCameraSettings={() => patchSetup({ profile: "Panasonic V-Log", cube_size: 33, legal_range: false })}
+            />
           </WorkspacePanel>
-          {browserOnly && isGenerating && (
-            <Button type="button" variant="outline" onClick={() => workerRef.current?.abort()}>
-              <X data-icon="inline-start" aria-hidden="true" />
-              Cancel generation
-            </Button>
-          )}
+          <CancelGeneration lutExport={lutExport} />
         </WorkspaceShell>
         <WorkspaceSheet
           open={removingBandIndex !== null}

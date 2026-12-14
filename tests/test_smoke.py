@@ -47,19 +47,6 @@ def test_oklch_to_hex():
     assert result.lower() == "#000000"
 
 
-def test_hex_validation():
-    from lut_builder.cli import pick_color  # noqa: F401 — just ensure it imports
-
-    # Valid hex digits
-    valid = "ff6600"
-    assert len(valid) == 6
-    assert all(c in "0123456789abcdefABCDEF" for c in valid)
-
-    # Invalid
-    invalid = "gg0000"
-    assert not all(c in "0123456789abcdefABCDEF" for c in invalid)
-
-
 def test_engine_runs():
     with tempfile.TemporaryDirectory() as tmpdir:
         out = Path(tmpdir) / "test.cube"

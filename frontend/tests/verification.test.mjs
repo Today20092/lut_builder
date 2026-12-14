@@ -147,6 +147,9 @@ test("still workflow requires facts, rejects stale responses, cancels, and inspe
       }),
     )
     assert.match(container.querySelector("output").textContent, /-0.1250000000/)
+    await click("Inspect pixel")
+    await act(() => calls.at(-1).resolve({ ok: false, json: async () => ({ error: "Result expired" }) }))
+    assert.equal(container.querySelector("[role=alert]").textContent, "Result expired")
     const expand = button("Expand verified image")
     await click("Expand verified image")
     assert.ok(document.querySelector("[role='dialog']"))
@@ -178,7 +181,7 @@ test("still workflow requires facts, rejects stale responses, cancels, and inspe
     await click("Verify still")
     const failed = calls.at(-1)
     await act(() => failed.resolve({ ok: false, json: async () => ({ error: "PNG decoding needs FFmpeg" }) }))
-    assert.match(container.textContent, /PNG decoding needs FFmpeg/)
+    assert.match(container.textContent, /Verification failed: PNG decoding needs FFmpeg/)
     assert.equal(container.querySelector("img, canvas"), null)
     await click("Verify still")
     const oldSource = calls.at(-1)

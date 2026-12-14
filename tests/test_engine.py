@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from lut_builder.data import MIDDLE_GREY, PROFILE_CATALOG
-from lut_builder.engine import generate_lut
+from lut_builder.engine import generate_lut, serialize_lut
 from lut_builder.setup import LutSetup
 
 OVERLAY_HEX = "#336699"
@@ -95,7 +95,7 @@ def test_camera_ire_measures_input_signal_and_reference(
 
 @pytest.mark.parametrize("size", [17, 33, 65])
 @pytest.mark.parametrize("mode,center,width", [("stops", 0.0, 0.5), ("ire", 42.0, 6.0)])
-def test_neutral_ramp_band_edges_and_half_grid_clipping(
+def test_neutral_ramp_band_edges_and_one_grid_step_clipping(
     tmp_path, size, mode, center, width
 ):
     lut = _generate_lut(tmp_path, size=size, target="Rec.709", mode=mode)
@@ -153,3 +153,49 @@ def test_grey_nodes_on_band_edges_are_painted(tmp_path, profile_name):
         assert grey_50(bands=[band]) == [1, 0, 0]
     zones = [{"stop": 50, "color": "#0000ff"}, {"stop": 100, "color": "#ff0000"}]
     assert grey_50(bands=zones, fill_mode=True) == [1, 0, 0]
+
+
+# The browser writes the same lines: "header bands" in frontend/tests/lut-engine.test.mjs.
+@pytest.mark.parametrize(
+    "mode,fill,expected",
+    [
+        (
+            "ire",
+            False,
+            [
+                "0.4 IRE  +/-0.25 IRE",
+                "50 IRE  +/-2 IRE",
+                "62.5 IRE  +/-1e-7 IRE",
+            ],
+        ),
+        ("ire", True, ["0.4 IRE", "50 IRE", "62.5 IRE"]),
+        (
+            "stops",
+            False,
+            [
+                "Stop +0.4  +/-0.25 stops",
+                "Stop +50  +/-2 stops",
+                "Stop +62.5  +/-1e-7 stops",
+            ],
+        ),
+        ("stops", True, ["Stop +0.4", "Stop +50", "Stop +62.5"]),
+    ],
+)
+def test_header_records_exact_band_numbers(mode, fill, expected):
+    setup = LutSetup(
+        "Sony S-Log3",
+        "Rec.709",
+        cube_size=17,
+        band_mode=mode,
+        fill_mode=fill,
+        bands=[
+            {"stop": 0.4, "width": 0.25, "color": "#ff0000"},
+            {"stop": 50, "width": 2, "color": "#ff0000"},
+            {"stop": 62.5, "width": 1e-7, "color": "#ff0000"},
+        ],
+    )
+    suffix = "  ->  #ff0000" + ("  (fill zone)" if fill else "")
+    lines = serialize_lut(setup).decode().splitlines()
+    assert [line for line in lines if "->" in line] == [
+        f"#   {text}{suffix}" for text in expected
+    ]

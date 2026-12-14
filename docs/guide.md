@@ -171,10 +171,13 @@ Configured overlay colors have sRGB meaning. LUT Builder converts them into the 
 | --- | --- |
 | `my_lut` | `output/luts/my_lut.cube` |
 | `my_lut.cube` | `output/luts/my_lut.cube` |
+| `my_lut_v1.2` | `output/luts/my_lut_v1.2.cube` |
 | `custom/my_lut.cube` | `custom/my_lut.cube` |
 | `--output-dir D:\LUTs` | `D:\LUTs\<filename>.cube` |
 
-The CLI creates required parent directories. Generated `.cube` files and saved JSON configs are ignored by Git.
+The CLI creates required parent directories. The interactive session asks before it replaces an existing LUT or config file; `--config` regenerates its LUT in place without asking. When a setup exported from the browser names its output with a template such as `%inputgamma%-%targetgamma%-%id%.cube`, `--config` uses the JSON file's own name instead, so `my_setup.json` writes `my_setup.cube`.
+
+Generated `.cube` files and saved JSON configs are ignored by Git.
 
 ### Saved configurations
 

@@ -26,7 +26,7 @@ def parse_cube(text: str) -> colour.LUT3D:
     domain = np.array([[0.0] * 3, [1.0] * 3])
     seen = set()
     rows = []
-    for raw in text.splitlines():
+    for raw in re.split(r"\r?\n", text):
         line = raw.split("#", 1)[0].strip()
         if not line:
             continue
@@ -37,7 +37,8 @@ def parse_cube(text: str) -> colour.LUT3D:
                 raise ValueError(f"Duplicate or misplaced {directive} header.")
             seen.add(directive)
             if directive == "TITLE":
-                if not re.fullmatch(r'TITLE\s+"[^"\r\n]*"', line):
+                # Read the raw line: a quoted name may contain "#".
+                if not re.match(r'\s*TITLE\s+"[^"\r\n]*"\s*(#|$)', raw):
                     raise ValueError("TITLE must contain a quoted name.")
             elif directive == "LUT_3D_SIZE":
                 if (

@@ -27,10 +27,11 @@ export type Setup = {
 }
 
 type BandEditSnapshot = { setup: Setup; selection: number }
+type UndoStep = BandEditSnapshot & { after: Setup }
 export type EditorState = BandEditSnapshot & {
   revision: number
-  undo: (BandEditSnapshot & { after: Setup }) | null
-  gesture: BandEditSnapshot | null
+  undo: UndoStep | null
+  gesture: (BandEditSnapshot & { undo: UndoStep | null }) | null
 }
 
 type EditorAction =
@@ -77,7 +78,7 @@ export function reduceEditor(state: EditorState, action: EditorAction): EditorSt
           : {}),
       }
     case "begin":
-      return { ...state, gesture: { setup: state.setup, selection: state.selection } }
+      return { ...state, gesture: { setup: state.setup, selection: state.selection, undo: state.undo } }
     case "end":
       return { ...state, gesture: null }
     case "undo": {
@@ -92,7 +93,14 @@ export function reduceEditor(state: EditorState, action: EditorAction): EditorSt
     }
     case "edit": {
       const setup = action.edit(state.setup)
-      if (JSON.stringify(setupIdentity(setup)) === JSON.stringify(setupIdentity(state.setup))) return state
+      const identity = JSON.stringify(setupIdentity(setup))
+      if (identity === JSON.stringify(setupIdentity(state.setup))) return state
+      const start = state.gesture ?? { setup: state.setup, selection: state.selection, undo: null }
+      // A gesture that ends where it began is no edit, so the earlier undo step stays.
+      const undo =
+        identity === JSON.stringify(setupIdentity(start.setup))
+          ? start.undo
+          : { setup: start.setup, selection: start.selection, after: setup }
       const selection = action.selection ?? state.selection
       const band = state.setup.bands[selection]
       const id = band && bandId(band)
@@ -101,10 +109,7 @@ export function reduceEditor(state: EditorState, action: EditorAction): EditorSt
         ...state,
         setup,
         selection: index < 0 ? Math.max(0, Math.min(selection, setup.bands.length - 1)) : index,
-        undo: {
-          ...(state.gesture ?? { setup: state.setup, selection: state.selection }),
-          after: setup,
-        },
+        undo,
       }
     }
   }
@@ -777,21 +782,29 @@ export function removeBand(setup: Setup, index: number): Setup {
   return { ...setup, bands: setup.bands.filter((_, current) => current !== index) }
 }
 
-export function updateFillBoundary(setup: Setup, index: number, stop: number, increment: number): Setup {
-  if (index < 0 || index >= setup.bands.length - 1) return setup
+// Keeps neighboring fill boundaries distinct without moving typed values onto the movement grid.
+const FILL_BOUNDARY_GAP = 0.01
+
+export function updateFillBoundary(setup: Setup, index: number, stop: number): Setup {
   const previous = setup.bands[index - 1]
   const next = setup.bands[index + 1]
-  const minimum = previous ? previous.stop + increment : -Infinity
-  const maximum = next && index !== setup.bands.length - 2 ? next.stop - increment : Infinity
+  if (index < 0 || !next) return setup
+  const last = setup.bands.length - 1
+  // The last zone has no upper boundary, so its stored stop moves up when the boundary below it needs room.
+  const ceiling = index + 1 < last ? next.stop : setup.band_mode === "ire" ? 100 : Infinity
+  const minimum = previous ? Number((previous.stop + FILL_BOUNDARY_GAP).toFixed(6)) : -Infinity
+  const maximum = Number((ceiling - FILL_BOUNDARY_GAP).toFixed(6))
+  if (minimum > maximum) return setup
   const boundary = Math.max(minimum, Math.min(maximum, stop))
-  const bands = setup.bands.map((band, current) => (current === index ? copyBand(band, { stop: boundary }) : band))
-  const last = bands.length - 1
-  const lastBand = bands[last]
-  const beforeLast = bands[last - 1]
-  // The index guard above leaves at least two bands.
-  if (lastBand && beforeLast)
-    bands[last] = copyBand(lastBand, { stop: Math.max(lastBand.stop, beforeLast.stop + increment) })
-  return { ...setup, bands }
+  return {
+    ...setup,
+    bands: setup.bands.map((band, current) => {
+      if (current === index) return copyBand(band, { stop: boundary })
+      if (current === last && index + 1 === last)
+        return copyBand(band, { stop: Math.max(band.stop, Number((boundary + FILL_BOUNDARY_GAP).toFixed(6))) })
+      return band
+    }),
+  }
 }
 
 export function filterPalette(palette: PaletteColor[], search: string) {
@@ -822,6 +835,35 @@ export function parseSetupImport(text: string): Setup {
     throw new Error("Imported LUT is missing. Reattach the original .cube; no substitute was used.")
   if ((candidate as { version: number }).version !== 3 && (candidate as { imported_lut?: unknown }).imported_lut)
     throw new Error("Imported LUT setups require version 3 to prevent older applications silently dropping the look.")
-  const setup = Object.fromEntries(Object.entries(candidate).filter(([key]) => key !== "version")) as Setup
-  return setup
+  return normalizeImport(candidate)
+}
+
+// Same defaults and older names as LutSetup.from_config in src/lut_builder/setup.py; SetupSchema validates the result.
+function normalizeImport(candidate: object): Setup {
+  const {
+    black_clip = false,
+    black_hex = "",
+    white_clip = false,
+    white_hex = "",
+    bands = [],
+    band_mode = "stops",
+    ...config
+  } = Object.fromEntries(Object.entries(candidate).filter(([key]) => key !== "version")) as Record<string, unknown>
+  const legacyFill = band_mode === "fill"
+  return {
+    cube_size: 33,
+    fill_mode: legacyFill,
+    low_signal_warning: black_clip,
+    low_signal_hex: black_hex,
+    high_signal_warning: white_clip,
+    high_signal_hex: white_hex,
+    monochrome: false,
+    legal_range: false,
+    output: `${String(config.profile).replaceAll(" ", "")}_Custom.cube`,
+    ...config,
+    bands: Array.isArray(bands)
+      ? bands.map((band: unknown) => (band && typeof band === "object" ? { width: 0, ...band } : band))
+      : bands,
+    band_mode: legacyFill ? "stops" : band_mode,
+  } as Setup
 }

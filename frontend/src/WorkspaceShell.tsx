@@ -70,7 +70,7 @@ export function WorkspaceShell({
   stageTools: ReactNode
   stage: (editBands: () => void) => ReactNode
   status: ReactNode
-  illustration: (editBands: () => void) => ReactNode
+  illustration: (showing: boolean) => ReactNode
   feedback: ReactNode
   shortcuts: ReactNode
   children: ReactNode
@@ -208,7 +208,9 @@ export function WorkspaceShell({
             {destinations.map(({ value }) => (
               <TabsPanel key={value} value={value} keepMounted tabIndex={0}>
                 <fieldset disabled={busy} inert={busy} className="@container workspace-fields">
-                  {value === "media" && <div className="workspace-illustration">{illustration(editBands)}</div>}
+                  {value === "media" && (
+                    <div className="workspace-illustration">{illustration(section === "media")}</div>
+                  )}
                   {value === "bands" ? (
                     <>
                       <div hidden={section !== "bands"}>{content("bands")}</div>
