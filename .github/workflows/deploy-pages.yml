@@ -86,6 +86,8 @@ jobs:
         env:
           LUT_BUILDER_PAGES: "true"
       - name: Install browser acceptance tools
+        # Normally about a minute. A stalled download once held a release for 20.
+        timeout-minutes: 5
         if: needs.select.outputs.browser == 'true' || needs.select.outputs.manual == 'true'
         run: |
           npm install --prefix "$RUNNER_TEMP/browser-check" --no-save playwright@1.65.1
@@ -104,10 +106,40 @@ jobs:
         with:
           path: src/lut_builder/static
 
+  ui:
+    needs: select
+    if: needs.select.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+        timeout-minutes: 5
+      # One phone and one desktop size, one theme each. `pnpm verify:full` runs all six.
+      - run: pnpm test:ui:checks --project=390-light --project=1280-dark
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: ui-test-results
+          path: frontend/test-results/playwright
+          retention-days: 7
+
   checks:
     name: CI checks
     if: always()
-    needs: [select, python, build]
+    needs: [select, python, build, ui]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

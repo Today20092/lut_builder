@@ -27,7 +27,7 @@ and extend for documented workflows and planned work.
 
 ### Single check command
 
-Run `scripts/check.sh` (format, lint, types for Python and frontend; about a minute) before every commit; `scripts/check.sh --full` adds pytest, frontend tests and the build. `git config core.hooksPath .githooks` (set once per clone) runs it as a pre-commit hook. Fix formatting with `uv run ruff format .` and `pnpm format` (Oxfmt) in `frontend/`. Frontend lint is Oxlint then ESLint; `frontend/src/components/ui` is shadcn-owned and excluded from Oxlint/Oxfmt. `pnpm typecheck:strict-index` enforces `noUncheckedIndexedAccess` for the LUT engine, editor state, cube sampling and imported-look modules (`tsconfig.strict-index.json`); add files to its `include` as they are fixed.
+Run `scripts/check.sh` (format, lint, types for Python and frontend; about a minute) before every commit; `scripts/check.sh --full` adds pytest, frontend tests, the build and the browser/Python LUT comparison. `git config core.hooksPath .githooks` (set once per clone) runs it as a pre-commit hook. Fix formatting with `uv run ruff format .` and `pnpm format` (Oxfmt) in `frontend/`. Frontend lint is Oxlint then ESLint; `frontend/src/components/ui` is shadcn-owned and excluded from Oxlint/Oxfmt. `pnpm typecheck:strict-index` enforces `noUncheckedIndexedAccess` for the LUT engine, editor state, cube sampling and imported-look modules (`tsconfig.strict-index.json`); add files to its `include` as they are fixed.
 
 ### Python workflow
 
@@ -40,51 +40,29 @@ Use the complete Astral Python workflow for this repository:
 
 ### Setup and verification
 
-From the repository root, install locked Python dependencies with `uv sync --locked`.
-Run `uv run pytest -q` before handing off Python changes, alongside the quality
-checks above. For a focused run, use `uv run pytest -q tests/test_setup.py`, replacing
-the path with the affected test file. CI's Python checks are defined in
-[python.yml](.github/workflows/python.yml).
+Install locked dependencies with `uv sync --locked` in the root and
+`pnpm install --frozen-lockfile` in `frontend/`. Before handing off, run the check for
+each kind of change you made:
 
-For frontend changes, use `pnpm verify:fast` during iteration. After locked
-installation, `pnpm verify:full` covers the frontend checks below, including
-browser acceptance and screenshots. See [verification commands](docs/testing/ui-quality.md)
-for scope and reports. Individual commands from `frontend/`:
+| Change | Proof |
+| --- | --- |
+| Anything | `scripts/check.sh` |
+| Python, or frontend logic | `scripts/check.sh --full`; `uv run pytest -q tests/test_setup.py` for one file while working |
+| LUT calculation or camera profiles, in either language | The browser/Python comparison. `--full` runs it, `pnpm test` does not: `node --experimental-strip-types --test frontend/tests/python-parity.mjs frontend/tests/imported-lut-parity.mjs` |
+| Layout, styling or controls | `pnpm verify:fast` while working, then `pnpm verify:full`, and look at the screenshots of changed screens: [UI quality checks](docs/testing/ui-quality.md) |
+| Markup, control or accessible names | Also `pnpm check:browser`, the Pages build in a real browser |
+| Local server or workspace launch | [Local workspace checks](docs/testing/integration.md) |
+| Still or video verification | [Still](docs/still-verification.md), [video](docs/testing/video-verification.md). Both need local FFmpeg/FFprobe |
+| CI workflows or check selection | `node --test .github/scripts/*.test.mjs`; rules in [CI selection](docs/testing/ci.md) |
 
-```sh
-pnpm install --frozen-lockfile
-pnpm lint
-pnpm test
-pnpm build
-```
+Report unavailable tools and skipped checks. Dated reports in `docs/testing/archive/`
+record past results, not current instructions.
 
-For markup, control or accessible-name changes, also run `pnpm check:browser`: it
-builds in Pages mode and runs the same browser acceptance test as CI.
-
-For LUT calculation or camera-profile changes in Python or TypeScript, also run this
-from the repository root; `pnpm test` does not include it:
-
-```sh
-node --experimental-strip-types --test frontend/tests/python-parity.mjs frontend/tests/imported-lut-parity.mjs
-```
-
-The build checks TypeScript and regenerates `src/lut_builder/static/`; include the
-rebuilt assets with frontend changes. Edit browser source in `frontend/`.
-
-For UI layout, styling, or control changes, follow
-[UI quality checks](docs/testing/ui-quality.md). Completion requires a clean
-`pnpm ui:shots` run and reviewed screenshots of the changed screens.
+Edit browser source in `frontend/`. The build regenerates `src/lut_builder/static/`;
+commit the rebuilt assets with frontend changes.
 
 For maintained TypeScript changes in `frontend/src/`, read the
 [TypeScript and Effect conventions](docs/agents/typescript.md).
-
-For workspace behavior or browser acceptance checks, read
-[integration verification](docs/testing/integration.md) for launch commands,
-browser prerequisites, and persistent-palette behavior. For still or video
-verification changes, read [still verification](docs/still-verification.md) or
-[video verification](docs/testing/video-verification.md), respectively. Media
-verification requires local FFmpeg/FFprobe; report unavailable tools and skipped
-checks explicitly.
 
 ### LUT behavior and contributions
 

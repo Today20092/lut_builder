@@ -17,7 +17,7 @@ stacked PRs. Version selection and publication follow
 3. Make the change and run the Python and frontend checks in
    [AGENTS.md](../AGENTS.md). Frontend work also requires the
    [UI quality review](testing/ui-quality.md) for layout or control changes;
-   follow [integration acceptance](testing/integration.md) for workspace
+   follow [local workspace checks](testing/integration.md) for workspace
    behavior. Rebuild bundled browser assets after frontend changes.
 4. End every code task with a commit and a pull request to `main`, without
    being asked. Opening a PR is safe; only a merge deploys.

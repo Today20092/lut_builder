@@ -2,7 +2,7 @@
 
 Date: 2026-10-20
 
-The [research](../research/mobile-workspace-ui.md) maps Apple navigation and
+The [research](../../research/mobile-workspace-ui.md) maps Apple navigation and
 accessibility, Cloudflare Kumo components, Stripe task patterns and Lightroom's
 editing hierarchy to this workspace. The implementation retains the chosen
 shadcn Rhea preset, Roboto and diagnostic colors.

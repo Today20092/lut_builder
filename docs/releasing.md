@@ -94,7 +94,7 @@ preparing a prerelease.
 
 Readiness applies only to advertised workflows and environments. Separate
 automated build/test evidence from real browser, phone, camera and monitor use.
-The [mobile release report](testing/mobile-release-2026-10-23.md) records limits
+The [mobile release report](testing/archive/mobile-release-2026-10-23.md) records limits
 on physical-device testing; it does not certify every supported platform.
 
 ## Prepare and publish

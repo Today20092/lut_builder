@@ -1,6 +1,6 @@
 # Mobile navigation implementation — 2026-10-23
 
-The approved [navigation direction](../plans/mobile-navigation-direction.md) is
+The approved [navigation direction](../../plans/mobile-navigation-direction.md) is
 implemented in the architecture-integration checkout on
 `codex/workspace-composition-55-56`.
 

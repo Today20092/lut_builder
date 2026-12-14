@@ -20,7 +20,7 @@ Original camera samples determine exposure before direct tetrahedral look
 evaluation. Outside overlays the base look bypasses additional output encoding;
 diagnostic colors encode and range-pack once. Portable version 3 embeds the exact
 cube and hash; ordinary legacy formats remain readable. See
-[composition mathematics and limits](../imported-lut-composition.md).
+[composition mathematics and limits](../../imported-lut-composition.md).
 
 ## Verification
 
@@ -103,7 +103,7 @@ Final strict Linux run
 passed **all 78 tests**, including every layout/accessibility case and all 48
 zero-tolerance screenshot comparisons. It validated baseline commit `5f7d8f6`;
 subsequent changes only record design/review evidence. The root
-[workspace design system](../../DESIGN.md) and `.impeccable/design.json` capture
+[workspace design system](../../../DESIGN.md) and `.impeccable/design.json` capture
 the shipped tokens and components; the manual's design system remains separate.
 Temporary implementer worktrees were removed after preserving generated evidence.
 The original checkout's uncommitted guidance/drafts remain untouched. The completed

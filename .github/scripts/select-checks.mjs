@@ -3,7 +3,7 @@ import { appendFileSync, readFileSync } from "node:fs"
 import { pathToFileURL } from "node:url"
 
 export const checks = ["python", "build", "frontend", "browser", "manual"]
-const repositoryGuides = new Set(["AGENTS.md", "GLOSSARY.md", "Contributing.md", "DESIGN.md", "PRODUCT.md", "README.md", "THIRD_PARTY.md"])
+const repositoryGuides = new Set(["AGENTS.md", "CLAUDE.md", "GLOSSARY.md", "Contributing.md", "DESIGN.md", "PRODUCT.md", "README.md", "THIRD_PARTY.md"])
 
 export function selectChecks(eventName, files) {
   const selected = Object.fromEntries(checks.map((check) => [check, false]))
@@ -71,8 +71,9 @@ export function verifyResults(needs) {
   if (["frontend", "browser", "manual"].some((name) => needs.select.outputs[name] === "true") && needs.select.outputs.build !== "true") {
     throw new Error("Frontend and acceptance checks require the build job")
   }
-  for (const name of ["python", "build"]) {
-    const expected = needs.select.outputs[name] === "true" ? "success" : "skipped"
+  // The ui job runs the frontend selection's browser tests beside the build.
+  for (const [name, check] of [["python", "python"], ["build", "build"], ["ui", "frontend"]]) {
+    const expected = needs.select.outputs[check] === "true" ? "success" : "skipped"
     if (needs[name]?.result !== expected) throw new Error(`${name}: expected ${expected}, received ${needs[name]?.result}`)
   }
 }
@@ -80,7 +81,7 @@ export function verifyResults(needs) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (process.argv[2] === "verify") {
     const needs = JSON.parse(process.env.CHECK_RESULTS)
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## CI results\n\n| Job | Result |\n| --- | --- |\n${["select", "python", "build"].map((name) => `| ${name} | ${needs[name]?.result ?? "missing"} |`).join("\n")}\n`)
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## CI results\n\n| Job | Result |\n| --- | --- |\n${["select", "python", "build", "ui"].map((name) => `| ${name} | ${needs[name]?.result ?? "missing"} |`).join("\n")}\n`)
     verifyResults(needs)
     console.log("All selected checks passed")
   } else {
