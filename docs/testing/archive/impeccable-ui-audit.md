@@ -56,7 +56,7 @@ The test suite emits jsdom navigation/scroll stubs and existing asynchronous Rea
 
 ## Evidence and run accounting
 
-- Critique snapshot: [initial independent critique](../../.impeccable/critique/2026-10-19T16-30-19Z__frontend-src-app-tsx.md). First run for slug `frontend-src-app-tsx`; no trend yet. Snapshot closed after its scoped fixes were processed.
+- Critique snapshot: [initial independent critique](../../../.impeccable/critique/2026-10-19T16-30-19Z__frontend-src-app-tsx.md). First run for slug `frontend-src-app-tsx`; no trend yet. Snapshot closed after its scoped fixes were processed.
 - Method: independent A `/root/design_review` and B `/root/technical_review`. B findings were withheld until A completed. The parent supplied browser screenshots because both child runtimes reported no browser availability.
 - Ignore file: absent. Detector: successful. Parent browser: available; no injected overlay or overlay live server. Read-only inspection plus normal UI interaction provided browser evidence.
 - Before screenshots: `.scratch/impeccable-review/before-desktop.jpg` and `before-mobile.jpg`.

@@ -1,7 +1,7 @@
 # Mobile application direction
 
 Status: implemented navigation refinement; verification is recorded in
-`docs/testing/mobile-navigation-2026-10-23.md`. Target: the current workspace on
+`docs/testing/archive/mobile-navigation-2026-10-23.md`. Target: the current workspace on
 `codex/workspace-composition-55-56`. Phone use drives the structure.
 
 ## Evidence and limits

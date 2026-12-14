@@ -35,4 +35,6 @@ fi
 if [ "$mode" = "--full" ]; then
   (cd frontend && pnpm build && pnpm test)
   uv run pytest -q
+  # Browser LUTs must match Python's.
+  node --experimental-strip-types --test frontend/tests/python-parity.mjs frontend/tests/imported-lut-parity.mjs
 fi

@@ -13,7 +13,7 @@ test("main pushes and manual runs always select every check", () => {
 
 test("PR selection respects application boundaries", () => {
   const cases = [
-    [["README.md", "docs/testing/ui-quality.md"], []],
+    [["README.md", "CLAUDE.md", "docs/testing/ui-quality.md"], []],
     [["frontend/manual/src/content/docs/about.md"], ["build", "manual"]],
     [["frontend/manual/public/favicon.svg"], ["build", "manual"]],
     [["frontend/manual/src/content.config.ts"], ["build", "frontend", "manual"]],
@@ -59,12 +59,12 @@ test("missing base and diff failures cannot silently skip checks", () => {
 
 function results(files) {
   const outputs = Object.fromEntries(Object.entries(selectChecks("pull_request", files)).map(([name, value]) => [name, String(value)]))
-  return { select: { result: "success", outputs }, ...Object.fromEntries(["python", "build"].map((name) => [name, { result: outputs[name] === "true" ? "success" : "skipped" }])) }
+  return { select: { result: "success", outputs }, ...Object.fromEntries([["python", "python"], ["build", "build"], ["ui", "frontend"]].map(([name, check]) => [name, { result: outputs[check] === "true" ? "success" : "skipped" }])) }
 }
 
 test("aggregate gate accepts intentional skips and rejects missing, failed or cancelled selected jobs", () => {
   for (const files of [[], ["README.md"], ["src/lut_builder/engine.py"], ["frontend/src/App.tsx"], ["uv.lock"]]) verifyResults(results(files))
-  for (const name of ["select", "python", "build"]) {
+  for (const name of ["select", "python", "build", "ui"]) {
     for (const result of ["failure", "cancelled", "skipped", undefined]) {
       const needs = results(["uv.lock"])
       needs[name].result = result

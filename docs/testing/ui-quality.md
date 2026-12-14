@@ -2,8 +2,9 @@
 
 Use this workflow when changing layout, styling or controls. The regular frontend
 checks in AGENTS.md still apply. Rendered screens are the evidence: unit tests and
-a clean source-code critique do not establish visual quality. No CI job runs these
-checks, so a UI change is only reviewed if someone runs them.
+a clean source-code critique do not establish visual quality. CI runs the
+`@checks` behaviour tests at two sizes, but nobody sees a layout unless you look at
+the screenshots.
 
 While building, use the `browse` MCP server, when available, for one-off questions:
 hover, drag, focus, a single state or console errors. Use it instead of writing a
@@ -67,10 +68,10 @@ recovery and accessibility in more states. It cleans only its own
 
 ```sh
 pnpm typecheck:ui
-pnpm test:ui:checks --project=390-light --project=1280-light --grep 'disclosures'
+pnpm test:ui:checks --project=390-light --project=1280-dark --grep 'disclosures'
 ```
 
-It starts its own Vite server on port 4187; set `UI_PORT` when another checkout holds that port. CI does not run it, so run it after changing markup the specs query by role or name: they went stale unnoticed once before. Each test
+It starts its own Vite server on port 4187; set `UI_PORT` when another checkout holds that port. CI runs the command above without `--grep`, at 390 light and 1280 dark. Each test
 gets a fresh browser context. The matrix lives in
 [playwright.config.ts](../../frontend/playwright.config.ts). Open
 `pnpm test:ui:report` after failures. When changing the UI, extend the relevant test

@@ -20,7 +20,7 @@ so a PR touching Python and the manual runs both sets of checks.
 | Frontend components, styles, public assets or entry HTML | Frontend lint/unit/build, Chromium/Firefox/WebKit export and manual acceptance |
 | Plain TypeScript logic under `frontend/src/` | The frontend checks above plus Python/parity, covering calculation, worker, setup and storage contracts |
 | Published manual source/assets or its browser test | Production build and manual links/navigation/accessibility in Chromium, Firefox and WebKit |
-| UI tests | TypeScript test changes run frontend lint/unit/build; these tests are not run in CI |
+| UI tests | TypeScript test changes run the frontend checks, including these tests |
 | Frontend unit tests | Frontend lint/unit/build; live Python parity runs separately in the Python job |
 | Known repository Markdown guides | Selector tests and aggregate status only; these guides are not deployed |
 | Dependencies, CI/build configuration, shared fixtures/helpers, unknown paths | Complete suite |
@@ -36,6 +36,10 @@ TypeScript changes within the manual also retain frontend lint/unit checks.
 The standalone `python-parity.mjs` and `imported-lut-parity.mjs` suites run once
 in the Python job, rather than duplicating expensive live comparisons in frontend
 unit tests. Changing either parity suite conservatively selects all checks.
+Whenever the frontend checks are selected, a separate `ui` job runs the `@checks`
+tests from `frontend/tests/ui/` in Chromium at 390px light and 1280px dark. It runs
+beside the build, so it adds little waiting. A failure uploads traces and screenshots as
+`ui-test-results`.
 The frontend-only suite currently has 111 tests; numerical parity adds three
 separate tests. From the repository root, run the latter after `uv sync --locked`:
 

@@ -1,0 +1,3 @@
+# Store and check out text as LF on every platform. Formatters and the bundled build need it.
+* text=auto eol=lf
+*.bat text eol=crlf

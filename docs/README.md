@@ -35,10 +35,13 @@ source evidence, and dated acceptance reports.
 | Area | Report / instructions |
 | --- | --- |
 | Manual, search, links, responsive layout | [Manual acceptance](testing/manual.md) |
-| Integrated local workspace | [Integration](testing/integration.md) · [Workbench](testing/workbench.md) |
+| Integrated local workspace | [Local workspace checks](testing/integration.md) |
 | Mobile editor | [Mobile workflow](testing/mobile-workflow.md) |
 | Palette persistence and editing | [Custom palettes](testing/custom-palettes.md) |
 | Video selection and verification | [Video frames](testing/video-frames.md) · [Video verification](testing/video-verification.md) |
+
+Which check proves which change: the table in [AGENTS.md](../AGENTS.md). Older dated
+reports are in [`testing/archive/`](testing/archive/).
 
 ## Maintain the docs
 

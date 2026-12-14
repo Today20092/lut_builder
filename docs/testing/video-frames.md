@@ -60,4 +60,4 @@ Results: full Python suite 68 passed; frontend tests 28 passed; production build
 - `src/lut_builder/static/index.html` and hashed JavaScript/CSS assets: rebuilt production UI.
 - This verification and integration record.
 
-The pre-existing ESLint and whole-repository ty findings are recorded in [Workbench verification](workbench.md). This ticket does not migrate the independent Astral workflow changes. Tests requiring actual FFmpeg/FFprobe skip explicitly when tools are absent. Tool builds without the fixture encoders may fail those tests; production import requires the corresponding decoders and zscale.
+The pre-existing ESLint and whole-repository ty findings are recorded in [Workbench verification](archive/workbench.md). This ticket does not migrate the independent Astral workflow changes. Tests requiring actual FFmpeg/FFprobe skip explicitly when tools are absent. Tool builds without the fixture encoders may fail those tests; production import requires the corresponding decoders and zscale.
