@@ -39,6 +39,10 @@ extend-immutable-calls = ["typer.Option", "typer.Argument"]
 # Install the colour-science warning filter before importing the package.
 "src/lut_builder/cli.py" = ["E402"]
 
+[tool.ty.src]
+# Standalone scripts that declare their own dependencies.
+exclude = ["brand"]
+
 [tool.ty.environment]
 python-version = "3.12"
 

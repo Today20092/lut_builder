@@ -17,6 +17,7 @@ wheels/
 *.cube
 *.json
 !frontend/*.json
+!brand/paths.json
 !src/lut_builder/static/docs/**/*.json
 output/luts/*.cube
 output/configs/*.json
