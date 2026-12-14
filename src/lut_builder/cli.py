@@ -1,6 +1,8 @@
 # src/lut_builder/cli.py
 
 import json
+import math
+import re
 import warnings
 from dataclasses import replace
 from enum import Enum
@@ -13,6 +15,7 @@ warnings.filterwarnings("ignore", module="colour")
 import typer
 from rich import print as rprint
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 from rich.prompt import Confirm, Prompt
 from rich.table import Table
@@ -33,6 +36,9 @@ app = typer.Typer(help="Interactive diagnostic scene-exposure LUT generator")
 console = Console()
 
 SHADES = ["50", "100", "200", "300", "400", "500", "600", "700", "800", "900", "950"]
+
+# Filename tokens the browser expands; see frontend/src/outputFilename.ts.
+OUTPUT_TOKEN = re.compile(r"%(inputgamma|targetgamma|id)%", re.IGNORECASE)
 
 
 # Sentinel returned by any prompt helper to signal "go back one step".
@@ -278,9 +284,11 @@ def pick_width(band_mode: str = "stops") -> float | Literal[Navigation.BACK]:
                 val = Prompt.ask(f"  Enter width in {unit} (e.g. 0.15)")
                 try:
                     w = float(val)
-                    if w > 0:
+                    if w > 0 and math.isfinite(w):
                         return w
-                    console.print("  [red]Must be greater than 0.[/red]")
+                    console.print(
+                        "  [red]Must be a finite number greater than 0.[/red]"
+                    )
                 except ValueError:
                     console.print("  [red]Enter a number.[/red]")
         else:
@@ -339,11 +347,16 @@ def collect_false_color_bands(band_mode: str = "stops", fill_mode: bool = False)
             if not values:
                 console.print("  [red]Enter at least one valid value.[/red]")
                 continue
+            if not all(math.isfinite(v) for v in values):
+                console.print("  [red]Enter finite numbers only.[/red]")
+                continue
+            if band_mode == "ire" and not all(0 <= v <= 100 for v in values):
+                console.print("  [red]IRE values must be between 0 and 100.[/red]")
+                continue
             sorted_values = sorted(values)
-            if band_mode == "ire":
-                out_of_range = [v for v in sorted_values if not (0 <= v <= 100)]
-            else:
-                out_of_range = [v for v in sorted_values if not (-8 <= v <= 8)]
+            out_of_range = [
+                v for v in sorted_values if band_mode == "stops" and not -8 <= v <= 8
+            ]
             if out_of_range:
                 console.print(
                     f"  [yellow]Warning: {out_of_range} may be outside the useful range for this camera.[/yellow]"
@@ -569,12 +582,12 @@ def print_exposure_preview(setup: LutSetup) -> None:
 def load_config(path: Path) -> LutSetup:
     """Load a legacy configuration or a version-3 embedded-look setup."""
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8-sig") as f:
             data = json.load(f)
     except FileNotFoundError:
         console.print(f"[red]Config file not found: {path}[/red]")
         raise typer.Exit(1) from None
-    except json.JSONDecodeError as e:
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
         console.print(f"[red]Invalid JSON in config file: {e}[/red]")
         raise typer.Exit(1) from e
     if data.get("version", 0) not in (1, 2, 3):
@@ -591,9 +604,38 @@ def load_config(path: Path) -> LutSetup:
 def save_config(path: Path, setup: LutSetup) -> None:
     """Save the current session config to a JSON file."""
     cfg_with_version = {"version": 3 if setup.imported_lut else 2, **setup.to_config()}
-    with open(path, "w") as f:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
         json.dump(cfg_with_version, f, indent=2)
     console.print(f"\n  [green]✓[/green] Config saved to [bold]{path}[/bold]")
+
+
+# ---------------------------------------------------------------------------
+# Output helpers
+# ---------------------------------------------------------------------------
+
+
+def confirm_overwrite(path: Path) -> bool:
+    """True when `path` is free or the user agrees to replace it."""
+    return not path.exists() or Confirm.ask(
+        f"  [yellow]{escape(str(path))} already exists.[/yellow] Overwrite it?",
+        default=False,
+    )
+
+
+def generate_and_report(setup: LutSetup) -> None:
+    """Write the LUT, creating its folder, and print where it went."""
+    with console.status("[bold green]Generating LUT..."):
+        try:
+            Path(setup.output_filename).parent.mkdir(parents=True, exist_ok=True)
+            out_path = generate_lut(setup)
+            rprint(f"\n[bold green]✓ Done![/bold green]  {Path(out_path).resolve()}")
+            console.print(
+                LEGAL_LEVELS_NOTE if setup.legal_range else DATA_LEVELS_WARNING
+            )
+        except Exception as e:
+            rprint(f"[bold red]Error:[/bold red] {e}")
+            raise typer.Exit(1) from e
 
 
 # ---------------------------------------------------------------------------
@@ -753,9 +795,9 @@ def build(
         """Ensure .cube extension, prepend output_dir if provided."""
         p = Path(filename)
         if p.suffix.lower() != ".cube":
-            p = p.with_suffix(".cube")
+            # Append: with_suffix would turn both look_v1.2 and look_v1.3 into look_v1.
+            p = Path(f"{p}.cube")
         if output_dir is not None:
-            output_dir.mkdir(parents=True, exist_ok=True)
             return str(output_dir / p.name)
         if p.parent == Path("."):
             p = Path("output/luts") / p
@@ -768,7 +810,12 @@ def build(
     # ------------------------------------------------------------------
     if config is not None:
         setup = load_config(config)
-        setup = replace(setup, output_filename=resolve_output(setup.output_filename))
+        # The browser names the JSON after the expanded template, so its stem is the
+        # cube name the template stands for.
+        name = setup.output_filename
+        if OUTPUT_TOKEN.search(name):
+            name = config.stem
+        setup = replace(setup, output_filename=resolve_output(name))
 
         summary = Table(show_header=False, box=None, padding=(0, 1))
         summary.add_column("Key", style="dim", justify="right")
@@ -794,18 +841,7 @@ def build(
 
         print_exposure_preview(setup)
 
-        with console.status("[bold green]Generating LUT..."):
-            try:
-                out_path = generate_lut(setup)
-                rprint(
-                    f"\n[bold green]✓ Done![/bold green]  {Path(out_path).resolve()}"
-                )
-                console.print(
-                    LEGAL_LEVELS_NOTE if setup.legal_range else DATA_LEVELS_WARNING
-                )
-            except Exception as e:
-                rprint(f"[bold red]Error:[/bold red] {e}")
-                raise typer.Exit(1) from e
+        generate_and_report(setup)
         return
 
     # ------------------------------------------------------------------
@@ -863,7 +899,13 @@ def build(
         if "IRE" in result:
             return {**state, "band_mode": "ire", "fill_mode": False}
         elif "Fill" in result:
-            return {**state, "band_mode": "stops", "fill_mode": True}
+            # Every pixel is false-colored in fill mode; monochrome is meaningless.
+            return {
+                **state,
+                "band_mode": "stops",
+                "fill_mode": True,
+                "monochrome": False,
+            }
         else:
             return {**state, "band_mode": "stops", "fill_mode": False}
 
@@ -937,9 +979,6 @@ def build(
             return {**state, "high_signal_warning": True, "high_signal_hex": color}
 
     def step_mono(state):
-        if state.get("fill_mode", False):
-            # Every pixel is false-colored in fill mode; monochrome is meaningless.
-            return {**state, "monochrome": False}
         console.print()
         result = confirm_with_back(
             "Desaturate the underlying base image to monochrome?", default=True
@@ -960,10 +999,13 @@ def build(
 
     def step_output(state):
         default_name = f"output/luts/{state['profile_name'].replace(' ', '')}_{state['target_name'].replace('.', '')}.cube"
-        raw = Prompt.ask("\nOutput filename (b=back)", default=default_name)
-        if raw.strip().lower() in ("b", "back"):
-            return BACK
-        return {**state, "output_filename": resolve_output(raw)}
+        while True:
+            raw = Prompt.ask("\nOutput filename (b=back)", default=default_name)
+            if raw.strip().lower() in ("b", "back"):
+                return BACK
+            output = resolve_output(raw)
+            if confirm_overwrite(Path(output)):
+                return {**state, "output_filename": output}
 
     steps = [
         step_profile,
@@ -982,11 +1024,12 @@ def build(
     i = 0
     while i < len(steps):
         result = steps[i](state)
-        if result is BACK:
-            i = max(0, i - 1)
-        else:
+        direction = -1 if result is BACK else 1
+        if result is not BACK:
             state = result
-            i += 1
+        i = max(0, i + direction)
+        if i < len(steps) and steps[i] is step_mono and state["fill_mode"]:
+            i += direction
 
     setup = LutSetup(**state)
 
@@ -994,22 +1037,16 @@ def build(
     print_exposure_preview(setup)
 
     # Generate
-    with console.status("[bold green]Generating LUT..."):
-        try:
-            out_path = generate_lut(setup)
-            rprint(f"\n[bold green]✓ Done![/bold green]  {out_path}")
-            console.print(
-                LEGAL_LEVELS_NOTE if setup.legal_range else DATA_LEVELS_WARNING
-            )
-        except Exception as e:
-            rprint(f"[bold red]Error:[/bold red] {e}")
-            raise typer.Exit(1) from e
+    generate_and_report(setup)
 
     # Offer to save config
     console.print()
     if Confirm.ask("Save this setup as a config file for reuse?"):
         default_cfg_name = f"output/configs/{Path(setup.output_filename).stem}.json"
-        cfg_path = Path(Prompt.ask("Config filename", default=default_cfg_name))
+        while True:
+            cfg_path = Path(Prompt.ask("Config filename", default=default_cfg_name))
+            if confirm_overwrite(cfg_path):
+                break
         save_config(cfg_path, setup)
 
 
