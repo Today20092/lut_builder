@@ -182,7 +182,9 @@ try {
       assert.ok(rows.every((line) => line.trim().split(/\s+/).length === 3))
     }
     await activate(button("Download LUT"))
-    await activate(button("Cancel generation"))
+    // Fast 65³ generation updates progress rapidly and can finish before Playwright's
+    // multi-frame stability check completes; force-click as soon as the cancel button appears.
+    await button("Cancel generation").click({ force: true })
     await page
       .getByLabel("LUT output", { exact: true })
       .getByRole("status")
