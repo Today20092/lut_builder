@@ -9,7 +9,7 @@ import { VideoIcon, ChevronLeft, ChevronRight, X } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { Effect } from "effect"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card"
 import { CheckedImage, SdrViewDescription } from "./CameraVerification"
 import { browserInterpretations } from "./lutEngine"
 import { browserVerification } from "./browserVerificationClient"
@@ -173,6 +173,19 @@ export function BrowserVerification({ setup }: { setup: Setup }) {
       depth === String(video.bitDepth))
   const ready =
     file && !busy && interpretation.confirmed && !mismatch && videoReady && (kind === "Video" || rangeConfirmed)
+  const isVideo = kind === "Video"
+  const requirements: [unmet: boolean, step: string][] = [
+    [!file, `Choose a camera ${kind.toLowerCase()}.`],
+    [isVideo && !video, "Inspect the video."],
+    [isVideo && !frame, "Choose a frame from the inspected interval."],
+    [isVideo && !videoReady, "Confirm the matrix, signal range, chroma location and bit depth."],
+    [!interpretation.transfer || !interpretation.gamut, "Choose the source transfer function and gamut."],
+    [mismatch, `Match the source to ${setup.profile}, or change the camera in Settings.`],
+    [!isVideo && !rangeConfirmed, "Confirm the RGB code values."],
+    [!interpretation.confirmed, "Confirm the source details."],
+  ]
+  // The form asks for these in order, so the first unmet one is the next step.
+  const missing = requirements.find(([unmet]) => unmet)?.[1]
   function stepFrame(direction: number, count = 1) {
     if (busy || !video || !Number.isInteger(frameIndex) || !frame) return
     const next = Math.max(0, Math.min(video.frames.length - 1, frameIndex + direction * count))
@@ -206,7 +219,6 @@ export function BrowserVerification({ setup }: { setup: Setup }) {
       }}
     >
       <CardHeader>
-        <CardTitle>Preview and camera verification</CardTitle>
         <CardDescription>
           Apply the exact exported LUT to your camera still or selected video frame, entirely on this device.
         </CardDescription>
@@ -235,7 +247,8 @@ export function BrowserVerification({ setup }: { setup: Setup }) {
           Choose camera {kind.toLowerCase()}
           <Input
             key={kind}
-            className="min-w-0"
+            className="min-w-0 text-transparent file:text-foreground"
+            aria-describedby="verification-source"
             type="file"
             accept={kind === "Still" ? ".png,.pfm" : ".mov,.mp4,.mkv"}
             onChange={(event) => {
@@ -244,7 +257,10 @@ export function BrowserVerification({ setup }: { setup: Setup }) {
             }}
           />
         </label>
-        <p className="break-all text-sm">{file?.name ?? "No source selected."}</p>
+        {/* The picker is cleared after each choice so the same file can be chosen again; this is the real state. */}
+        <p id="verification-source" className="break-all text-sm">
+          {file ? `Selected: ${file.name}` : "No file selected."}
+        </p>
         <p className="text-xs text-muted-foreground">
           {kind === "Still"
             ? "Untagged, non-interlaced 16-bit RGB PNG without alpha, or float32 RGB PFM; up to 48 MiB plus header. Export unchanged camera RGB without a viewing transform. JPEG and RAW are unsupported."
@@ -439,8 +455,17 @@ export function BrowserVerification({ setup }: { setup: Setup }) {
           The file cannot prove its log profile. The result checks the declared pipeline, not sensor exposure.{" "}
           <SdrViewDescription setup={setup} /> Source excursions are preserved until the cube boundary.
         </p>
+        {missing && !busy && (
+          <p id="verification-next" className="text-sm font-medium">
+            To verify: {missing}
+          </p>
+        )}
         <div className="flex flex-wrap gap-2">
-          <Button disabled={!ready} onClick={() => void run(false)}>
+          <Button
+            disabled={!ready}
+            aria-describedby={missing ? "verification-next" : undefined}
+            onClick={() => void run(false)}
+          >
             Verify {kind === "Video" ? "selected frame" : "still"}
           </Button>
           {busy && (

@@ -15,7 +15,6 @@ import { BandNumberInput } from "./BandNumberInput"
 import type { SourceInterpretations } from "./CameraVerification"
 import { ChoiceField } from "./ChoiceField"
 import { ColorPicker } from "./ColorPicker"
-import { ContextHelp } from "./ContextHelp"
 import {
   applyExposurePreset,
   changeMode,
@@ -112,10 +111,6 @@ const bandModes: Record<Mode, { title: string; description: string }> = {
   stops: { title: "Stops", description: "Mark exposure" },
   ire: { title: "IRE", description: "Camera log level" },
   fill: { title: "Fill", description: "Color every zone" },
-}
-
-function InfoTooltip({ text }: { text: string }) {
-  return <ContextHelp label="About cube size">{text}</ContextHelp>
 }
 
 export function App() {
@@ -223,7 +218,7 @@ export function App() {
     setRemovingBandIndex(null)
     editSetup((current) => applyExposurePreset(current, catalog.palette, preset, arrangement), 0)
     setBandStatus("")
-    toast.add({ title: "Preset applied", description: "Edit or undo in Bands.", type: "success" })
+    toast.add({ title: "Preset applied", description: "Adjust or undo it in Edit.", type: "success" })
   }
 
   const locked = isGenerating || isLoadingSetup || !session.ready
@@ -308,9 +303,9 @@ export function App() {
           }
           illustration={(showing) => (
             <section id="photo-result" className="flex min-w-0 flex-col gap-4">
-              <h3 className="text-base font-semibold">Quick illustration</h3>
+              <h3 className="text-base font-semibold">Photo preview</h3>
               <p className="text-sm text-muted-foreground">
-                Try sample scenes or a display photo. This illustrates the look; it does not measure camera exposure.
+                Try a sample scene or your own photo. This illustrates the look; it does not measure camera exposure.
               </p>
               <ReferencePreview
                 setup={palettePreview?.valid ? palettePreview.setup : setup}
@@ -427,25 +422,33 @@ export function App() {
                 <CardContent>
                   <FieldGroup className="grid gap-4 sm:grid-cols-2">
                     <Field>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-sm font-medium">Sampling precision</span>
-                        <InfoTooltip text="Higher cube sizes sample the transform more precisely but produce larger LUT files and take longer to generate." />
-                      </div>
                       <ChoiceField
                         label="Cube size"
                         value={String(setup.cube_size)}
                         onChange={(value) => patchSetup({ cube_size: Number(value) })}
                         options={[17, 33, 65].map((size) => ({ value: String(size), label: `${size}³` }))}
                       />
+                      <p className="text-xs text-muted-foreground">
+                        Larger is more precise, but makes a bigger file that some devices cannot load.
+                      </p>
                     </Field>
-                    <label className="flex items-center gap-2 text-sm font-medium">
-                      <Checkbox
-                        checked={setup.monochrome}
-                        disabled={setup.fill_mode || Boolean(setup.imported_lut)}
-                        onCheckedChange={(e: boolean) => patchSetup({ monochrome: e })}
-                      />
-                      Monochrome base
-                    </label>
+                    <div className="grid content-start gap-2">
+                      <label className="flex items-center gap-2 text-sm font-medium">
+                        <Checkbox
+                          checked={setup.monochrome}
+                          disabled={setup.fill_mode || Boolean(setup.imported_lut)}
+                          onCheckedChange={(e: boolean) => patchSetup({ monochrome: e })}
+                        />
+                        Monochrome base
+                      </label>
+                      <p className="text-xs text-muted-foreground">
+                        {setup.imported_lut
+                          ? "Off, because the imported look sets the image color."
+                          : setup.fill_mode
+                            ? "Not used in Fill mode, where every exposure has a color."
+                            : "Shows the image outside your bands in gray."}
+                      </p>
+                    </div>
                     <RadioChoices
                       value={setup.legal_range ? "legal" : "full"}
                       onChange={(value) => patchSetup({ legal_range: value === "legal" })}

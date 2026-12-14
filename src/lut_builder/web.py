@@ -31,6 +31,7 @@ from .verification import (
 from .video import MAX_UPLOAD, VideoStore
 
 STATIC_ROOT = Path(__file__).with_name("static")
+ICON_PATHS = {"/favicon.svg", "/favicon.ico", "/apple-touch-icon.png"}
 UPLOAD_TIMEOUT_SECONDS = 30
 STANDARD_STOP_WIDTH = next(
     preset["width"]
@@ -359,7 +360,10 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
             )
             self._send(200, body, "text/html; charset=utf-8")
             return
-        if not request_path.startswith(("/assets/", "/docs/")):
+        if (
+            not request_path.startswith(("/assets/", "/docs/"))
+            and request_path not in ICON_PATHS
+        ):
             self.send_error(404)
             return
 

@@ -5,7 +5,6 @@ import {
   BookOpen,
   Download,
   Image,
-  Layers,
   MessageSquareWarning,
   Settings2,
   SlidersHorizontal,
@@ -13,6 +12,7 @@ import {
 } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { BrandSymbol } from "./BrandSymbol"
 import type { Setup } from "./editor"
 import { browserInterpretations } from "./lutEngine"
 import { useMobileWorkspace, useWorkspaceLocation } from "./workspaceNavigation"
@@ -24,7 +24,7 @@ const destinations = [
     value: "presets",
     label: "Presets",
     icon: WandSparkles,
-    description: "Choose a starting exposure arrangement.",
+    description: "Using a preset replaces your bands and mode. Camera, output and warnings stay the same.",
   },
   {
     value: "bands",
@@ -36,7 +36,7 @@ const destinations = [
     value: "media",
     label: "Preview",
     icon: Image,
-    description: "Preview a sample image or verify your own camera media.",
+    description: "See the look on a photo, or verify the LUT on camera footage.",
   },
   {
     value: "configuration",
@@ -116,7 +116,7 @@ export function WorkspaceShell({
       </a>
       <header className="workspace-header">
         <div className="workspace-brand">
-          <Layers aria-hidden="true" />
+          <BrandSymbol />
           <h1>LUT Builder</h1>
         </div>
         <div className="workspace-file-actions" role="group" aria-label="Setup">
@@ -168,7 +168,7 @@ export function WorkspaceShell({
             </div>
             <Button type="button" variant="ghost" onClick={() => open("configuration")} disabled={busy}>
               <Settings2 data-icon="inline-start" aria-hidden="true" />
-              Setup
+              Change<span className="sr-only"> camera and output</span>
             </Button>
           </div>
           <div className="workspace-stage-tools">{stageTools}</div>

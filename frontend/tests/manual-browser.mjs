@@ -89,7 +89,10 @@ try {
       await footer.getByRole("link", { name: /^Support this project/ }).getAttribute("href"),
       "https://ko-fi.com/ayoubab1",
     )
-    assert.equal(await page.locator('link[rel="icon"]').getAttribute("href"), new URL("favicon.svg", builder).pathname)
+    assert.equal(
+      await page.locator('link[rel="icon"][type="image/svg+xml"]').getAttribute("href"),
+      new URL("favicon.svg", builder).pathname,
+    )
     await navigateWorkspace(page, "Settings")
     const help = page.getByRole("link", { name: /Help \/ Manual/ })
     await help.waitFor()

@@ -3,9 +3,10 @@ import { RadioChoices } from "./RadioChoices"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { InlineDisclosure } from "./WorkspaceTask"
 import { useEffect, useRef, useState } from "react"
-import { ArrowLeft, ArrowRight, Check, Layers } from "lucide-react"
+import { ArrowLeft, ArrowRight, Check } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { NativeSelect } from "@/components/ui/native-select"
+import { BrandSymbol } from "./BrandSymbol"
 import { ChoiceField } from "./ChoiceField"
 import { BandStrip } from "./ExposurePreview"
 import { applyExposurePreset, type PaletteColor, type Setup } from "./editor"
@@ -57,11 +58,18 @@ export function NewLut({
     low_signal_warning: false,
     high_signal_warning: false,
   }
+  // Only someone coming from the editor has a setup to lose.
+  const restoreNote = returning && (
+    <p className="text-xs text-muted-foreground">
+      Starting replaces your current setup. Restore previous setup, in Settings, brings it back until you close the
+      page.
+    </p>
+  )
   return (
     <main className="new-lut">
       <header className="new-lut-header">
         <span className="workspace-brand">
-          <Layers aria-hidden="true" />
+          <BrandSymbol />
           LUT Builder
         </span>
         <Button variant="ghost" onClick={onCancel} disabled={busy}>
@@ -81,12 +89,12 @@ export function NewLut({
         <p className="text-muted-foreground">
           {step === 0
             ? "Build an exposure-monitoring LUT for the log signal you actually shoot."
-            : "Each group measures or lays out exposure differently. Pick a starting point; more presets and every band and color stay editable afterwards."}
+            : "Pick a starting point. Not sure? Keep the first one: you can switch presets or change any band and color later."}
         </p>
         {error && (
           <Alert variant="error">
             <AlertDescription>
-              {error} Your existing setup is unchanged. Try again or continue editing.
+              {error} {returning ? "Your current setup is unchanged. Try again or cancel." : "Try again."}
             </AlertDescription>
           </Alert>
         )}
@@ -115,8 +123,7 @@ export function NewLut({
               options={targets.map((value) => ({ value, label: value }))}
             />
             <p className="text-sm text-muted-foreground">
-              Rec.709 is the starting point for an SDR monitoring display. The new LUT uses 33³ and full range; review
-              compatibility at export.
+              Rec.709 suits most SDR monitors. You can change this and the cube size later in Settings.
             </p>
             <Button size="lg" disabled={busy} onClick={() => setStep(1)}>
               Choose exposure preset
@@ -167,13 +174,15 @@ export function NewLut({
               ))}
             </RadioChoices>
             <p className="text-sm text-muted-foreground">
-              Colors describe the selected ranges, not a universal safe skin exposure. Your media is optional.
+              Colors describe the selected ranges, not a universal safe skin exposure.
             </p>
+            {restoreNote}
             <div className="new-lut-actions">
               <Button variant="outline" disabled={busy} onClick={() => setStep(0)}>
                 <ArrowLeft aria-hidden="true" />
                 Camera
               </Button>
+              <p className="new-lut-choice">{preset.name}</p>
               <Button
                 size="lg"
                 disabled={busy}
@@ -185,9 +194,7 @@ export function NewLut({
             </div>
           </>
         )}
-        <p className="text-xs text-muted-foreground">
-          Your existing setup stays available through Restore previous setup after starting a new LUT.
-        </p>
+        {step === 0 && restoreNote}
       </section>
     </main>
   )

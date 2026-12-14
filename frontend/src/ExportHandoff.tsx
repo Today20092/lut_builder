@@ -46,7 +46,7 @@ export function ExportHandoff({
           </Button>
           <p>Changing camera keeps your bands. Review their exposure thresholds.</p>
           {setup.imported_lut && (
-            <p>Remove or replace the imported look in Configure before changing its camera input.</p>
+            <p>Remove or replace the imported look in Settings before changing its camera input.</p>
           )}
         </div>
       )}

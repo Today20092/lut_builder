@@ -18,6 +18,10 @@ test("first visit creates a LUT and return visits resume it @checks", async ({ p
   await page.getByRole("button", { name: "Choose exposure preset", exact: true }).click()
   for (const group of ["IRE", "Fill", "Stops"])
     await expect(page.getByRole("region", { name: `${group} presets`, exact: true }).getByRole("radio")).toHaveCount(2)
+  // Starting is in view without scrolling past the presets, and a first visit has no setup to restore.
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await expect(page.getByRole("button", { name: "Start editing", exact: true })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByText(/Restore previous setup/)).toHaveCount(0)
   await page.getByRole("radio", { name: "Three-band Exposure", exact: false }).check()
   await expect(page.getByRole("heading", { name: "Choose your exposure guide" })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
@@ -44,6 +48,10 @@ test("first visit creates a LUT and return visits resume it @checks", async ({ p
   await page.getByRole("button", { name: "Download LUT", exact: true }).click()
   expect((await downloading).suggestedFilename()).toMatch(/^[a-f0-9]{8}\.cube$/)
   await expect(page.getByText("LUT downloaded. Calculations stayed on this device.", { exact: true })).toBeVisible()
+  await expect(page.getByRole("link", { name: /^How to load it on your device/ })).toHaveAttribute(
+    "href",
+    /docs\/save-and-apply\/#apply-the-cube$/,
+  )
   await expect(page.getByText("After download", { exact: true })).toHaveCount(0)
   await expect(page.getByRole("radio", { name: /^External monitor|^Editing software/ })).toHaveCount(0)
   // The full workspace suite separately checks graph handles and their numeric equivalents.

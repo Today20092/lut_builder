@@ -121,6 +121,7 @@ export function PaletteEditor({
       : { palettes: [], message: loadedPalettes.failure.message },
   )
   const [selected, setSelected] = useState("")
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [name, setName] = useState("")
   const [applied, setApplied] = useState<{ draft: string; colors: string } | null>(null)
   const valid = validDraft(draft)
@@ -579,6 +580,7 @@ export function PaletteEditor({
             value={selected}
             onChange={(event) => {
               setSelected(event.target.value)
+              setConfirmingDelete(false)
               const saved = library.palettes.find((item) => item.name === event.target.value)
               if (saved) {
                 setDraft(
@@ -632,13 +634,33 @@ export function PaletteEditor({
               <Pencil data-icon="inline-start" aria-hidden="true" />
               Rename saved palette
             </Button>
-            <Button type="button" variant="ghost" disabled={!selected} onClick={() => save("delete")}>
+            <Button
+              type="button"
+              variant={confirmingDelete ? "destructive" : "ghost"}
+              disabled={!selected}
+              onClick={() => {
+                if (confirmingDelete) save("delete")
+                setConfirmingDelete(!confirmingDelete)
+              }}
+            >
               <Trash2 data-icon="inline-start" aria-hidden="true" />
-              Delete saved palette
+              {confirmingDelete ? "Confirm delete palette" : "Delete saved palette"}
             </Button>
+            {confirmingDelete && (
+              <Button type="button" variant="outline" onClick={() => setConfirmingDelete(false)}>
+                <X data-icon="inline-start" aria-hidden="true" />
+                Keep palette
+              </Button>
+            )}
           </div>
+          {confirmingDelete && (
+            <p role="alert" className="text-sm">
+              Delete “{selected}” from this browser? This cannot be undone. Your band colors stay as they are.
+            </p>
+          )}
           <p className="text-xs text-muted-foreground">
-            Saving stores this draft, not the bands. Export JSON keeps applied band colors with your setup.
+            Saving stores this draft, not the bands. To keep the applied band colors, save or export your setup in
+            Settings.
           </p>
         </div>
       </WorkspaceTask>

@@ -333,12 +333,22 @@ details.border[open] > summary {
   gap: 0.5rem;
   min-width: 0;
 }
-.workspace-brand > svg {
+/* Logo colors from brand/README.md. They belong to the symbol; the interface stays neutral. */
+.brand-symbol {
   flex-shrink: 0;
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  path:nth-of-type(1) {
+    fill: light-dark(#2f55d4, #7c9bff);
+  }
+  path:nth-of-type(2) {
+    fill: light-dark(#128a62, #3ccb97);
+  }
+  path:nth-of-type(3) {
+    fill: light-dark(#db7a06, #ffb545);
+  }
 }
-.workspace-brand h1 {
+.workspace-brand {
   font-size: 1.0625rem;
   font-weight: 650;
   letter-spacing: -0.02em;
@@ -1275,10 +1285,34 @@ details.border[open] > summary {
   outline: 2px solid var(--ring);
   outline-offset: 3px;
 }
+/* Starting stays in reach, with the choice it applies to, however far the presets scroll. */
 .new-lut-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+  padding-block: 0.75rem max(0.75rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--background);
+}
+.new-lut-choice {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.875rem;
+  line-height: 1.25;
+  text-align: right;
+}
+@media (max-width: 23rem) {
+  .new-lut-choice {
+    display: none;
+  }
+}
+/* Keyboard focus must not land behind the sticky actions. */
+html:has(.new-lut-actions) {
+  scroll-padding-bottom: 6rem;
 }
 .export-handoff {
   display: grid;
@@ -1504,6 +1538,30 @@ details.border[open] > summary {
 }
 .workspace-sheet-content > button {
   margin-top: 1rem;
+}
+/* Download stays in reach below a long band list. */
+#export {
+  overflow: visible;
+}
+#export > [data-slot="card-footer"] {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding-block: 0.75rem;
+  border-top: 1px solid var(--border);
+  background: var(--background);
+}
+.workspace-sheet:has(#export) {
+  scroll-padding-block: 5rem 9rem;
+}
+/* Cancel sits under Download while a LUT is generated; both stay in view. */
+.workspace-sheet-content:has(> button) #export > [data-slot="card-footer"] {
+  bottom: 4.5rem;
+}
+.workspace-sheet-content:has(#export) > button {
+  position: sticky;
+  bottom: 0.75rem;
+  z-index: 2;
 }
 @media (max-width: 959px) {
   .workspace-sheet {

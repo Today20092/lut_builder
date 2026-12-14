@@ -658,6 +658,8 @@ test("preset sections apply existing standard and detailed arrangements @checks"
     const colors = await preview.locator("rect").evaluateAll((rects) => rects.map((rect) => rect.getAttribute("fill")))
     expect(colors).toHaveLength(count)
     await page.getByRole("button", { name: `Use ${name}`, exact: true }).click()
+    await expect(page.getByRole("heading", { name: `${name} In use`, exact: true })).toBeVisible()
+    await expect(page.locator(".workspace-preset-panel").getByText("In use", { exact: true })).toHaveCount(1)
     await panel(page, "Bands")
     await expect(bandSwatches(page)).toHaveCount(count)
     expect(await backgroundHex(bandSwatches(page))).toEqual(colors.map((color) => color?.toLowerCase()))
@@ -859,6 +861,7 @@ test("phone destinations keep inline controls and direct access @checks", async 
   await panel(page, "Media")
   await expect(page.getByRole("button", { name: /Choose camera still/ })).toBeVisible()
   const file = page.getByLabel("Choose camera still", { exact: true })
+  await expect(page.getByText("To verify: Choose a camera still.", { exact: true })).toBeVisible()
   const inputBounds = (await file.boundingBox())!
   const cardBounds = (await file.locator('xpath=ancestor::*[@data-slot="card-content"]').boundingBox())!
   expect(inputBounds.x + inputBounds.width).toBeLessThanOrEqual(cardBounds.x + cardBounds.width)

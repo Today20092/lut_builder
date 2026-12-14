@@ -94,7 +94,7 @@ test("header opens and saves setups, and starts a new LUT @checks", async ({ pag
   await expect(page.getByRole("combobox", { name: "Saved setup in this browser", exact: true })).toBeFocused()
   await navigate(page, "Edit")
   await actions.getByRole("button", { name: "Save setup", exact: true }).click()
-  await expect(page.getByRole("textbox", { name: "Preset name", exact: true })).toBeFocused()
+  await expect(page.getByRole("textbox", { name: "Setup name", exact: true })).toBeFocused()
   await actions.getByRole("button", { name: "New LUT", exact: true }).click()
   await expect(page.getByRole("button", { name: /Choose exposure preset/ })).toBeVisible()
 })
@@ -174,7 +174,7 @@ test("four destinations and inline settings preserve context @checks", async ({ 
   await expect(page.getByRole("heading", { name: "Preview", exact: true })).toBeVisible()
   await expect(page.getByRole("link", { name: /Back to band editing|View photo result/ })).toHaveCount(0)
   await expect(page.locator('a[href="#photo-result"]')).toHaveCount(0)
-  await expect(page.getByRole("heading", { name: "Quick illustration", exact: true })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Photo preview", exact: true })).toBeVisible()
   await expect(page.getByRole("button", { name: /Choose camera still/ })).toBeVisible()
 })
 

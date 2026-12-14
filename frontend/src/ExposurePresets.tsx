@@ -5,6 +5,13 @@ import { Check } from "lucide-react"
 import { exposurePresetGroups } from "./exposurePresetGroups"
 import { Separator } from "@/components/ui/separator"
 
+/** True until a band, the mode or the base image is changed after choosing the preset. */
+function sameExposure(a: Setup, b: Setup) {
+  const exposure = ({ band_mode, fill_mode, monochrome, bands }: Setup) =>
+    JSON.stringify([band_mode, fill_mode, monochrome, bands.map(({ stop, width, color }) => [stop, width, color])])
+  return exposure(a) === exposure(b)
+}
+
 export function ExposurePresets({
   setup,
   palette,
@@ -30,7 +37,12 @@ export function ExposurePresets({
             return (
               <div key={name} className="workspace-preset-row">
                 <div className="grid gap-1">
-                  <h4 className="font-medium">{name}</h4>
+                  <h4 className="flex flex-wrap items-center gap-x-2 font-medium">
+                    {name}
+                    {sameExposure(setup, preview) && (
+                      <span className="rounded-full bg-foreground px-2 text-xs leading-5 text-background">In use</span>
+                    )}
+                  </h4>
                   <p className="text-xs text-muted-foreground">{detail}</p>
                   <BandStrip setup={preview} minimum={ire ? 0 : -7} maximum={ire ? 100 : 7} label={`${name} preview`} />
                   <div aria-hidden="true" className="flex justify-between text-xs tabular-nums text-muted-foreground">
@@ -54,8 +66,7 @@ export function ExposurePresets({
         </section>
       ))}
       <p className="text-sm text-muted-foreground">
-        Presets replace your bands and mode. Camera, output and warning settings stay the same. Undo in Bands restores
-        your previous bands. Colors do not establish a universal safe skin exposure.
+        Undo in Edit restores your previous bands. Colors do not establish a universal safe skin exposure.
       </p>
     </div>
   )

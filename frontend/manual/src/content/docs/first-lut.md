@@ -8,7 +8,7 @@ Keep the builder open in another tab while following these steps. Your camera's 
 On a first visit, choose your **Camera / log profile** and **Display color space**,
 then **Choose exposure preset**. Each preset shows its actual band arrangement
 and explains its purpose. Choose **Start editing** to customize it; no media upload
-is required. **Continue editing** skips this setup flow.
+is required. **Skip setup** skips this setup flow.
 
 Returning visitors resume their last saved setup. To start again, choose **New LUT**
 in the desktop header or **Settings → New LUT** on a phone. Cancel to return to your
@@ -21,11 +21,11 @@ needed. Recovery lasts until the page is closed or another setup is loaded.
 Have the recording's log curve and gamut, the receiving device's supported cube size, and a known gray reference ready. Keep both the `.cube` and the editable JSON at the end.
 :::
 
-In **Configuration**, choose **Camera recording**. For example, use **Sony S-Log3 · S-Gamut3.Cine** only when your source is S-Log3 with S-Gamut3.Cine. S-Gamut3, S-Log2, and already converted Rec.709 are different inputs.
+In **Settings**, choose **Camera recording**. For example, use **Sony S-Log3 · S-Gamut3.Cine** only when your source is S-Log3 with S-Gamut3.Cine. S-Gamut3, S-Log2, and already converted Rec.709 are different inputs.
 
 Choose **Target display** to match the destination. Use Rec.709 for an SDR Rec.709 monitoring path. Rec.2020 here is an SDR diagnostic output, not an HDR conversion.
 
-Open **Output settings**. Select a cube size supported by your device: 33³ is a useful starting point if supported; 65³ samples narrow transitions more closely but produces a larger file. Keep **Full / Data** unless the receiving path specifically expects **Video / Legal** LUT output. This setting changes output, not the camera input interpretation.
+Under **LUT output**, select a cube size supported by your device: 33³ is a useful starting point if supported; 65³ samples narrow transitions more closely but produces a larger file. Keep **Full / Data** unless the receiving path specifically expects **Video / Legal** LUT output. This setting changes output, not the camera input interpretation.
 
 ## 2. Mark exposure bands
 

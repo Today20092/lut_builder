@@ -113,7 +113,7 @@ try {
     await stopField.fill("1.25")
     await stopField.press("Enter")
     await panel("Setups")
-    await page.getByLabel("Preset name", { exact: true }).fill("Acceptance")
+    await page.getByLabel("Setup name", { exact: true }).fill("Acceptance")
     await activate(button("Save current setup"))
     await page.getByRole("status").filter({ hasText: "Named LUT setup saved" }).waitFor()
     await page.waitForFunction(() => {

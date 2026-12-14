@@ -51,7 +51,7 @@ JSON does not back up your entire saved-palette library, uploaded media, or an u
 
 ## Compose an imported look
 
-In **Configuration**, choose **Import .cube LUT**. Confirm the actual camera input,
+In **Settings**, choose **Import .cube LUT**. Confirm the actual camera input,
 output primaries, output transfer and full/legal output range, then choose
 **Confirm and apply look**. For example: Panasonic V-Log / V-Gamut → Rec.709,
 gamma 2.2, full. This also selects source-camera IRE and turns monochrome off so the
@@ -101,9 +101,9 @@ controls.
 | Exported JSON | Complete applied LUT settings | A file you save and can transfer |
 | Exported cube | Sampled transformation for a compatible host | A file; not an editable setup |
 
-Under **Save and reuse palettes**, choose a saved palette to load its draft. **Palette name** names it; **Save new palette** creates a library entry, **Replace saved palette** overwrites the selected entry with the draft, **Rename saved palette** changes its name, and **Delete saved palette** removes it. Saving a draft does not apply it to bands. Names must be valid and distinct; the library is limited to 100 palettes.
+Under **Save and reuse palettes**, choose a saved palette to load its draft. **Palette name** names it; **Save new palette** creates a library entry, **Replace saved palette** overwrites the selected entry with the draft, **Rename saved palette** changes its name, and **Delete saved palette** removes it after you confirm. Saving a draft does not apply it to bands. Names must be valid and distinct; the library is limited to 100 palettes.
 
-In the browser app, enter a **Preset name** and choose **Save current setup**. Select a **Saved setup**, then **Load setup** to use it, or **Delete setup** to remove it. Pay attention to any replacement or load confirmation shown. Named setups and named palettes are independent.
+In the browser app, enter a **Setup name** and choose **Save current setup**. Select a **Saved setup**, then **Load setup** to use it, or **Delete setup** to remove it. Pay attention to any replacement or load confirmation shown. Named setups and named palettes are independent.
 
 Browser storage is tied to the browser, profile, and site address. The hosted app and `http://127.0.0.1:8765/` have different libraries. Private browsing, blocked storage, clearing site data, or browser cleanup can remove or prevent saves. Export JSON before closing or clearing storage; saving is not cloud synchronization.
 

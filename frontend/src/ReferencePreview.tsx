@@ -167,7 +167,7 @@ export function ReferencePreview({ setup, draft, active }: { setup: Setup; draft
         />
         <figcaption className="mt-1 text-sm">Original · {source.name}</figcaption>
       </figure>
-      <figure>
+      <figure className="max-sm:order-first">
         {current?.url ? (
           <img
             className={`${imageHeight} w-full rounded object-contain bg-muted`}
@@ -190,21 +190,18 @@ export function ReferencePreview({ setup, draft, active }: { setup: Setup; draft
       className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 rounded-xl border bg-card p-4"
       aria-label="Reference photo preview"
     >
-      <h2 className="text-lg font-semibold">How will your LUT look on an image?</h2>
-      <p className="text-sm text-muted-foreground">
-        Illustrative photo preview · {draft ? "unapplied palette draft" : "current output settings"}
-      </p>
+      {draft && <p className="text-sm text-muted-foreground">Showing your palette draft, which is not applied yet.</p>}
       {!expanded && photos}
-      <Button
-        ref={expand}
-        type="button"
-        variant="outline"
-        className="justify-self-start"
-        onClick={() => setExpanded(true)}
-      >
-        <Expand data-icon="inline-start" aria-hidden="true" />
-        Enlarge photos
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" onClick={() => input.current?.click()}>
+          <ImagePlus data-icon="inline-start" aria-hidden="true" />
+          Use your own photo
+        </Button>
+        <Button ref={expand} type="button" variant="outline" onClick={() => setExpanded(true)}>
+          <Expand data-icon="inline-start" aria-hidden="true" />
+          Enlarge photos
+        </Button>
+      </div>
       <PreviewDialog
         open={expanded}
         onClose={() => setExpanded(false)}
@@ -265,15 +262,6 @@ export function ReferencePreview({ setup, draft, active }: { setup: Setup; draft
           Sample sources and licenses
         </HelpLink>
       </InlineDisclosure>
-      <Button
-        type="button"
-        variant="outline"
-        className="h-auto min-h-8 max-w-full justify-self-start whitespace-normal"
-        onClick={() => input.current?.click()}
-      >
-        <ImagePlus data-icon="inline-start" aria-hidden="true" />
-        Use your own photo
-      </Button>
       <input
         ref={input}
         type="file"

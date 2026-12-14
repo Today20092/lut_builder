@@ -8,6 +8,7 @@ import type { Setup } from "./editor"
 import { destinationFilename, exportCompatibility } from "./exportDestination"
 import { ExportHandoff } from "./ExportHandoff"
 import { BandStrip } from "./ExposurePreview"
+import { HelpLink } from "./HelpLink"
 import type { useLutExport } from "./useLutExport"
 import type { SetupProblem } from "./useSetupPreview"
 
@@ -30,7 +31,7 @@ export function ExportPanel({
   maximum: number
   onCameraSettings: () => void
 }) {
-  const { browserOnly, destination, status, isGenerating, generate } = lutExport
+  const { browserOnly, destination, status, downloaded, isGenerating, generate } = lutExport
   return (
     <aside className="grid min-w-0 gap-6" aria-label="LUT output">
       <Card id="export" className="scroll-mt-6">
@@ -97,8 +98,8 @@ export function ExportPanel({
           )}
           {browserOnly && (
             <p className="text-xs text-muted-foreground">
-              Generated on this device. Export JSON to back up your setup; browser storage does not sync and may be
-              cleared.
+              Generated on this device. To keep an editable backup, use Settings → Export setup file; browser storage
+              does not sync and may be cleared.
             </p>
           )}
           {problem && (
@@ -133,6 +134,11 @@ export function ExportPanel({
           <p className="min-h-5 w-full text-sm text-muted-foreground" role="status" aria-live="polite">
             {status}
           </p>
+          {downloaded && (
+            <HelpLink href={`${import.meta.env.BASE_URL}docs/save-and-apply/#apply-the-cube`}>
+              How to load it on your device
+            </HelpLink>
+          )}
         </CardFooter>
       </Card>
     </aside>

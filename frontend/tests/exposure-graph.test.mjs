@@ -1174,6 +1174,8 @@ test("custom palettes draft, persist, reload, and reach generation without chang
     await choose("Custom draft")
     await click(button("Customize gradient"))
     await click(button("Delete saved palette"))
+    assert.equal(field("Reuse saved palette").options.length, 2, "deleting asks first")
+    await click(button("Confirm delete palette"))
     const vividRamp = ramp()
     await chooseField("Gradient blend", "direct")
     assert.notEqual(ramp(), vividRamp)
@@ -1314,6 +1316,8 @@ test("custom palettes draft, persist, reload, and reach generation without chang
       initial.bands.map(({ stop, width }) => ({ stop, width })),
     )
     await click(button("Delete saved palette"))
+    assert.equal(field("Reuse saved palette").options.length, 2, "deleting asks first")
+    await click(button("Confirm delete palette"))
     assert.equal(field("Reuse saved palette").options.length, 1)
     assert.deepEqual((await generate()).bands, reused.bands)
     for (const mode of ["ire", "fill"]) {
@@ -1657,7 +1661,7 @@ test("setup changes are recoverable, deletion is deliberate, and feedback stays 
       ["Interview"],
     )
     const name = [...container.querySelectorAll("label")]
-      .find((label) => label.textContent.trim() === "Preset name")
+      .find((label) => label.textContent.trim() === "Setup name")
       .querySelector("input")
     await act(() => {
       Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set.call(name, " interview ")
