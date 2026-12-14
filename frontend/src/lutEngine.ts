@@ -110,10 +110,6 @@ function mat3(values: readonly number[]): Mat3 {
   return [a, b, c, d, e, f, g, h, i]
 }
 
-function dot(weights: RGB, [r, g, b]: RGB) {
-  return weights[0] * r + weights[1] * g + weights[2] * b
-}
-
 function multiply(matrix: Mat3, rgb: RGB): RGB {
   const [m0, m1, m2, m3, m4, m5, m6, m7, m8] = matrix
   const [r, g, b] = rgb
@@ -121,9 +117,7 @@ function multiply(matrix: Mat3, rgb: RGB): RGB {
 }
 
 function encodeChannel(value: number) {
-  const alpha = 1.099
-  const beta = 0.018
-  return value < beta ? 4.5 * value : alpha * Math.sign(value) * Math.abs(value) ** 0.45 - (alpha - 1)
+  return value < 0.018 ? 4.5 * value : 1.099 * value ** 0.45 - 0.099
 }
 
 function encode([r, g, b]: RGB): RGB {
@@ -152,6 +146,14 @@ function nextFloat32(value: number, direction: 1 | -1) {
   view.setFloat32(0, value)
   view.setUint32(0, view.getUint32(0) + direction)
   return view.getFloat32(0)
+}
+
+const LEGAL_LOW = nextFloat32(64 / 1023, 1)
+const LEGAL_HIGH = nextFloat32(940 / 1023, -1)
+const LEGAL_SPAN = LEGAL_HIGH - LEGAL_LOW
+
+function formatRow(r: number, g: number, b: number): string {
+  return `${Math.fround(r).toFixed(7)} ${Math.fround(g).toFixed(7)} ${Math.fround(b).toFixed(7)}`
 }
 
 function overlayFor(
@@ -265,64 +267,161 @@ export async function generateCube(
   const target = targets[targetKey]
 
   const size = setup.cube_size
+  const denom = size - 1
   // One grid step: every node of a threshold cell is flagged, so interpolation stays solid (matches engine.py).
-  const tolerance = 1 / (size - 1)
+  const tolerance = 1 / denom
   const sortedBands = [...setup.bands].sort((left, right) => left.stop - right.stop)
   const rows: string[] = []
-  const sourceY = vec3(sourceLumaWeights[profileKey])
-  const targetY = vec3(targetLumaWeights[targetKey])
-  const transform = mat3(sourceToTargetMatrices[profileKey][targetKey])
+  const [sy0, sy1, sy2] = vec3(sourceLumaWeights[profileKey])
+  const [ty0, ty1, ty2] = vec3(targetLumaWeights[targetKey])
+  const [m0, m1, m2, m3, m4, m5, m6, m7, m8] = mat3(sourceToTargetMatrices[profileKey][targetKey])
   const decodeTable = logDecodeAtGrid[profileKey]
 
+  // Precompute 1D lattice coordinates and decoded linear values (17/33/65 are exact subsets of the 65-point table).
+  // shortcut: decoder tables cover the 17/33/65 lattice only; regenerate before adding arbitrary cube sizes.
+  const axis = new Float64Array(size)
+  const decodedAxis = new Float64Array(size)
+  const gridStride = 64 / denom
+  for (let i = 0; i < size; i += 1) {
+    axis[i] = i / denom
+    decodedAxis[i] = decodeTable[i * gridStride] ?? Number.NaN
+  }
+
+  // Precompute formatted output rows for every unique overlay/warning color once.
+  const diagnosticsEnabled = options.diagnostics !== false
+  const overlayRows = new Map<string, string>()
+  if (diagnosticsEnabled) {
+    const uniqueColors = new Set<string>()
+    for (const band of sortedBands) uniqueColors.add(band.color)
+    if (setup.low_signal_warning && setup.low_signal_hex) uniqueColors.add(setup.low_signal_hex)
+    if (setup.high_signal_warning && setup.high_signal_hex) uniqueColors.add(setup.high_signal_hex)
+    for (const hex of uniqueColors) {
+      let [or, og, ob] = imported ? overlayInOutput(hex, imported) : colorInTarget(hex, setup.target)
+      if (!imported) {
+        or = or < 0 ? 0 : or > 1 ? 1 : or
+        og = og < 0 ? 0 : og > 1 ? 1 : og
+        ob = ob < 0 ? 0 : ob > 1 ? 1 : ob
+        if (setup.legal_range) {
+          or = or * LEGAL_SPAN + LEGAL_LOW
+          og = og * LEGAL_SPAN + LEGAL_LOW
+          ob = ob * LEGAL_SPAN + LEGAL_LOW
+        }
+      }
+      overlayRows.set(hex, formatRow(or, og, ob))
+    }
+  }
+
+  const isIre = setup.band_mode === "ire"
+  const isCameraIre = isIre && setup.ire_basis === "camera"
+  const needsTargetIre = isIre && !isCameraIre
+  const useMonochrome = setup.monochrome && !setup.fill_mode
+  const useLegal = setup.legal_range && !imported
+  const lowThreshold = profile.floor + tolerance
+  const highThreshold = profile.ceiling - tolerance
+  const checkLow = setup.low_signal_warning
+  const checkHigh = setup.high_signal_warning
+  const sampleBuf: RGB = [0, 0, 0]
+
+  let lastYield = performance.now()
   for (let blueIndex = 0; blueIndex < size; blueIndex += 1) {
     if (options.signal?.aborted) throw new Error("Generation cancelled.")
-    const blue = blueIndex / (size - 1)
+    const blue = axis[blueIndex] as number
+    const linB = decodedAxis[blueIndex] as number
+    const blueLow = checkLow && blue <= lowThreshold
+    const blueHigh = checkHigh && blue >= highThreshold
     const plane: string[] = []
     for (let greenIndex = 0; greenIndex < size; greenIndex += 1) {
-      const green = greenIndex / (size - 1)
+      const green = axis[greenIndex] as number
+      const linG = decodedAxis[greenIndex] as number
+      const gbLow = blueLow || (checkLow && green <= lowThreshold)
+      const gbHigh = blueHigh || (checkHigh && green >= highThreshold)
+      const syGB = sy1 * linG + sy2 * linB
+      const camIreGB = sy1 * green + sy2 * blue
+
       for (let redIndex = 0; redIndex < size; redIndex += 1) {
-        const red = redIndex / (size - 1)
-        // shortcut: decoder tables cover the 17/33/65 lattice only; regenerate before adding arbitrary cube sizes.
-        const decode = (encoded: number) => decodeTable[Math.round(encoded * 64)] ?? Number.NaN
-        const linear: RGB = [decode(red), decode(green), decode(blue)]
-        const luminance = dot(sourceY, linear)
-        const stops = Math.log2(Math.max(luminance, 1e-6) / 0.18)
-        let targetLinear = multiply(transform, linear)
-        if (setup.monochrome && !setup.fill_mode) {
-          const y = dot(targetY, targetLinear)
-          targetLinear = [y, y, y]
+        const red = axis[redIndex] as number
+        const linR = decodedAxis[redIndex] as number
+        const low = gbLow || (checkLow && red <= lowThreshold)
+        const high = gbHigh || (checkHigh && red >= highThreshold)
+
+        let encR = 0
+        let encG = 0
+        let encB = 0
+        let hasEncoded = false
+
+        let value: number
+        if (isCameraIre) {
+          value = (sy0 * red + camIreGB) * 100
+        } else if (needsTargetIre) {
+          let tr = m0 * linR + m1 * linG + m2 * linB
+          let tg = m3 * linR + m4 * linG + m5 * linB
+          let tb = m6 * linR + m7 * linG + m8 * linB
+          if (useMonochrome) {
+            const y = ty0 * tr + ty1 * tg + ty2 * tb
+            tr = y
+            tg = y
+            tb = y
+          }
+          encR = encodeChannel(tr)
+          encG = encodeChannel(tg)
+          encB = encodeChannel(tb)
+          hasEncoded = true
+          value = (ty0 * encR + ty1 * encG + ty2 * encB) * 100
+        } else {
+          const luminance = sy0 * linR + syGB
+          value = Math.log2((luminance > 1e-6 ? luminance : 1e-6) / 0.18)
         }
-        const encoded = encode(targetLinear)
-        const value =
-          setup.band_mode === "ire"
-            ? setup.ire_basis === "camera"
-              ? dot(sourceY, [red, green, blue]) * 100
-              : dot(targetY, encoded) * 100
-            : stops
-        const low = setup.low_signal_warning && Math.min(red, green, blue) <= profile.floor + tolerance
-        const high = setup.high_signal_warning && Math.max(red, green, blue) >= profile.ceiling - tolerance
-        const overlay =
-          options.diagnostics === false ? null : overlayFor(value, setup.fill_mode, sortedBands, low, high, setup)
-        let final =
-          imported && importedCube
-            ? overlay
-              ? overlayInOutput(overlay, imported)
-              : sampleImportedCube([red, green, blue], importedCube)
-            : overlay
-              ? colorInTarget(overlay, setup.target)
-              : encoded
-        if (!imported) final = final.map((channel) => Math.max(0, Math.min(1, channel))) as [number, number, number]
-        if (setup.legal_range && !imported) {
-          const low = nextFloat32(64 / 1023, 1)
-          const high = nextFloat32(940 / 1023, -1)
-          final = final.map((channel) => channel * (high - low) + low) as [number, number, number]
+
+        const overlay = diagnosticsEnabled ? overlayFor(value, setup.fill_mode, sortedBands, low, high, setup) : null
+
+        if (overlay !== null) {
+          plane.push(overlayRows.get(overlay) as string)
+        } else {
+          let fr: number
+          let fg: number
+          let fb: number
+          if (imported && importedCube) {
+            sampleBuf[0] = red
+            sampleBuf[1] = green
+            sampleBuf[2] = blue
+            const sampled = sampleImportedCube(sampleBuf, importedCube)
+            fr = sampled[0]
+            fg = sampled[1]
+            fb = sampled[2]
+          } else {
+            if (!hasEncoded) {
+              let tr = m0 * linR + m1 * linG + m2 * linB
+              let tg = m3 * linR + m4 * linG + m5 * linB
+              let tb = m6 * linR + m7 * linG + m8 * linB
+              if (useMonochrome) {
+                const y = ty0 * tr + ty1 * tg + ty2 * tb
+                tr = y
+                tg = y
+                tb = y
+              }
+              encR = encodeChannel(tr)
+              encG = encodeChannel(tg)
+              encB = encodeChannel(tb)
+            }
+            fr = encR < 0 ? 0 : encR > 1 ? 1 : encR
+            fg = encG < 0 ? 0 : encG > 1 ? 1 : encG
+            fb = encB < 0 ? 0 : encB > 1 ? 1 : encB
+            if (useLegal) {
+              fr = fr * LEGAL_SPAN + LEGAL_LOW
+              fg = fg * LEGAL_SPAN + LEGAL_LOW
+              fb = fb * LEGAL_SPAN + LEGAL_LOW
+            }
+          }
+          plane.push(formatRow(fr, fg, fb))
         }
-        plane.push(final.map((channel) => Math.fround(channel).toFixed(7)).join(" "))
       }
     }
     rows.push(plane.join("\n"))
     options.onProgress?.((blueIndex + 1) / size)
-    await new Promise<void>((resolve) => setTimeout(resolve, 0))
+    if (performance.now() - lastYield >= 16) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0))
+      lastYield = performance.now()
+    }
   }
 
   const title = `${setup.profile} to ${setup.target} Custom Assist`
