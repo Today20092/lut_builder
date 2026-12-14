@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "verify:fast": "node scripts/verify.mjs fast",
+    "verify:full": "node scripts/verify.mjs full",
     "build": "tsc -b && vite build && pnpm build:manual",
     "build:manual": "astro build --root manual",
     "dev:manual": "astro dev --root manual",

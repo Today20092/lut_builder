@@ -1,4 +1,4 @@
-import { createContext, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { Effect } from "effect"
 
 const query = "(max-width: 959px)"
@@ -22,8 +22,6 @@ export function useMobileWorkspace() {
     () => false,
   )
 }
-
-export const WorkspaceNavigation = createContext({ mobile: false })
 
 export type WorkspaceSection = "bands" | "palette" | "presets" | "media" | "configuration"
 

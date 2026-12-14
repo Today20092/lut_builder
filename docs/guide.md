@@ -15,7 +15,7 @@ Start with the [web editor](https://today20092.github.io/lut_builder/) to make a
 
 For a guided first LUT and searchable control reference, use the [browser manual](https://today20092.github.io/lut_builder/docs/).
 
-Choose your recording's log/gamut pairing, then edit Stops, IRE, or Fill bands. Drag the graph controls or edit the values in the table. Numeric fields commit on Enter or blur; Escape discards an unfinished edit. Undo restores the last band edit.
+Choose your recording's log/gamut pairing, then edit Stops, IRE, or Fill bands. Drag the graph controls or select a numbered band and edit its values. Numeric fields commit on Enter or blur; Escape discards an unfinished edit. Undo restores the last band edit.
 
 The starting palettes use cool colors below the reference, green at the reference, and warm colors above it. Select a palette to audition it, edit gradient colors, then choose **Use palette**. A preview remains visible while scrolling. Cancel preserves the applied colors. See [palette behavior](exposure-palettes.md) and [keyboard shortcuts](keyboard-shortcuts.md).
 

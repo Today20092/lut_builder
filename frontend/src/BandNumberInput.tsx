@@ -42,7 +42,8 @@ export function BandNumberInput({
         {...props}
         type="text"
         inputMode="decimal"
-        value={draft ?? value}
+        // Rounded for reading only: an unedited field never commits, so the stored value stays exact.
+        value={draft ?? (value === "" ? "" : Number(value.toFixed(3)))}
         aria-invalid={invalid || undefined}
         aria-describedby={invalid ? errorId : undefined}
         onChange={(event) => setDraft(event.target.value)}

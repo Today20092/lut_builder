@@ -1,9 +1,6 @@
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Radio } from "@/components/ui/radio-group"
 import { RadioChoice, RadioChoices } from "./RadioChoices"
 import { PreviewDialog } from "./PreviewDialog"
-import { Badge } from "@/components/ui/badge"
-import { Empty, EmptyDescription } from "@/components/ui/empty"
 import { NumberField, NumberFieldGroup, NumberFieldInput } from "@/components/ui/number-field"
 import { Slider } from "@/components/ui/slider"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -22,7 +19,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Expand,
-  Plus,
   Download,
   RefreshCw,
   History,
@@ -30,23 +26,9 @@ import {
   Upload,
   RotateCcw,
   Trash2,
-  Undo2,
   Save,
 } from "lucide-react"
-import {
-  Fragment,
-  useId,
-  useCallback,
-  useEffect,
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type PointerEvent,
-  type Ref,
-} from "react"
-import { Popover } from "@base-ui/react/popover"
+import { useCallback, useEffect, useReducer, useRef, useState } from "react"
 import { Effect, Result } from "effect"
 
 import { Button } from "@/components/ui/button"
@@ -55,16 +37,18 @@ import { BandStrip, ExposurePreview } from "./ExposurePreview"
 import { ReferencePreview } from "./ReferencePreview"
 import { KeyboardHelp } from "./KeyboardHelp"
 import { isTypingTarget } from "./keyboard"
-import { tailwindPalette } from "./tailwindPalette"
+import { BandInspector, BandStatusBar } from "./BandInspector"
 import { BandNumberInput } from "./BandNumberInput"
+import { formatBandRange } from "./bandScale"
+import { ColorPicker } from "./ColorPicker"
+import { ExposureGraph } from "./ExposureGraph"
 import { overlayForExposure } from "./demonstration"
 import { usePreviewMedia } from "./previewMedia"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Field, FieldGroup, FieldLabel, FieldTitle } from "@/components/ui/field"
 import { ContextHelp } from "./ContextHelp"
-import { ColorEditor, type ColorModel } from "./ColorEditor"
 import referenceImage from "@/assets/lut-preview-reference.jpg"
 import { CameraVerification, type SourceInterpretations } from "@/CameraVerification"
 import { BrowserVerification } from "./BrowserVerification"
@@ -83,9 +67,8 @@ import {
 import { WorkspaceShell, WorkspacePanel } from "./WorkspaceShell"
 import { WorkspaceSheet } from "./WorkspaceSheet"
 import { SiteFooter } from "./SiteFooter"
-import { WorkspaceActionText, WorkspaceDisclosure } from "./WorkspaceTask"
+import { WorkspaceDisclosure } from "./WorkspaceTask"
 import { ImportedLookSettings } from "./ImportedLookSettings"
-import { ImportedLookPreview } from "./ImportedLookPreview"
 import { ExposurePresets } from "./ExposurePresets"
 import { NewLut } from "./NewLut"
 import { ExportHandoff } from "./ExportHandoff"
@@ -95,18 +78,10 @@ import { createWorkspaceRuntime, type Preview } from "./workspaceRuntime"
 import { createSetupReplacement, createSetupWorkspace, reduceSetupWorkspace } from "./setupReplacement"
 import {
   applyExposurePreset,
-  bandId,
   changeMode,
-  contrastTextColor,
   createBand,
   exportSetup,
-  exposureReferenceValue,
-  filterPalette,
-  isHexColor,
-  resizeBandWidth,
   removeBand,
-  snapBandValue,
-  stepBandValue,
   updateBand,
   updateFillBoundary,
   type BandPreset,
@@ -608,573 +583,11 @@ const browserSetup: Setup = {
 
 const fieldClass = "w-full min-w-0"
 
-export function ColorPicker({
-  label,
-  value,
-  palette = tailwindPalette,
-  disabled = false,
-  hideLabel = false,
-  triggerRef,
-  onChange,
-}: {
-  label: string
-  value: string
-  palette?: PaletteColor[]
-  disabled?: boolean
-  hideLabel?: boolean
-  triggerRef?: Ref<HTMLButtonElement>
-  onChange: (value: string) => void
-}) {
-  const hexErrorId = useId()
-  const [open, setOpen] = useState(false)
-  const [search, setSearch] = useState("")
-  const [showPresets, setShowPresets] = useState(false)
-  const mobilePicker = useMobileWorkspace()
-  const [colorModel, setColorModel] = useState<ColorModel>(() =>
-    window.matchMedia?.("(max-width: 959px)").matches ? "oklch" : "hsv",
-  )
-  const originalValue = useRef(value)
-  const [hexDraft, setHexDraft] = useState(value)
-  const hexValue = isHexColor(hexDraft) ? value : hexDraft
-  const matches = useMemo(() => filterPalette(palette, search), [palette, search])
-  const presetGroups = Object.entries(
-    matches.reduce<Record<string, PaletteColor[]>>((groups, color) => {
-      const family = color.name.replace(/-\d+$/, "")
-      ;(groups[family] ??= []).push(color)
-      return groups
-    }, {}),
-  )
-
-  return (
-    <fieldset className="grid min-w-0 gap-2" disabled={disabled}>
-      <legend className={hideLabel ? "sr-only" : "text-sm font-medium"}>{label}</legend>
-      <Popover.Root
-        modal={mobilePicker}
-        open={open}
-        onOpenChange={(nextOpen, eventDetails) => {
-          if (nextOpen) originalValue.current = value
-          if (!nextOpen && eventDetails.reason === "escape-key") {
-            onChange(originalValue.current)
-          }
-          setOpen(nextOpen)
-        }}
-      >
-        <div className={`flex min-w-0 items-center ${hideLabel ? "gap-1 sm:gap-2" : "gap-2"}`}>
-          <Popover.Trigger
-            ref={triggerRef}
-            aria-label={`Open ${label} picker`}
-            className={`flex ${hideLabel ? "size-7 sm:size-9" : "size-9"} shrink-0 items-center justify-center rounded-md border border-control outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50`}
-            disabled={disabled}
-          >
-            <span
-              aria-hidden="true"
-              className="size-5 shrink-0 rounded border border-black/10"
-              style={{ backgroundColor: isHexColor(value) ? value : "#000000" }}
-            />
-          </Popover.Trigger>
-          <Input
-            aria-label={`${label} hex value`}
-            aria-describedby={isHexColor(hexValue) ? undefined : hexErrorId}
-            title="Copy or paste a six-digit hex color, such as #2563eb"
-            className={`${fieldClass} ${hideLabel ? "!px-1 sm:!px-2" : "!px-2"} min-w-0 font-mono text-xs`}
-            value={hexValue}
-            spellCheck={false}
-            aria-invalid={!isHexColor(hexValue)}
-            onChange={(event) => {
-              const next = event.target.value
-              setHexDraft(next)
-              if (isHexColor(next)) onChange(next)
-            }}
-            onBlur={() => setHexDraft(value)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                event.preventDefault()
-                event.stopPropagation()
-                setHexDraft(value)
-              }
-            }}
-          />
-        </div>
-        <span id={hexErrorId} role="status" className="empty:hidden text-xs text-destructive">
-          {isHexColor(hexValue) ? "" : "Enter six hex digits, such as #2563eb. Leaving restores the last color."}
-        </span>
-        <Popover.Portal>
-          <Popover.Positioner
-            data-color-positioner
-            align="start"
-            className="z-50"
-            side="bottom"
-            collisionAvoidance={{ side: "flip", align: "shift", fallbackAxisSide: "none" }}
-            sideOffset={8}
-          >
-            <Popover.Popup
-              data-workbench-popup
-              data-color-picker
-              aria-label={`${label} picker`}
-              className="grid max-h-[var(--available-height)] w-80 max-w-[calc(100vw-2rem)] gap-4 overflow-y-auto rounded-lg border bg-popover p-3 text-popover-foreground shadow-lg outline-none"
-            >
-              <div className="sticky top-0 z-10 grid gap-3 bg-popover pb-3">
-                <div className="flex items-center justify-between gap-2">
-                  <Button type="button" size="sm" variant="outline" onClick={() => setShowPresets((shown) => !shown)}>
-                    {showPresets ? "Custom color" : "Tailwind presets"}
-                  </Button>
-                  <Popover.Close render={<Button size="sm" variant="ghost" />}>Done</Popover.Close>
-                </div>
-                <div
-                  className="flex min-h-16 items-center gap-3 rounded-lg border p-2"
-                  role="group"
-                  aria-label="Saved color preview"
-                >
-                  <span
-                    role="img"
-                    aria-label={`Saved sRGB color ${isHexColor(value) ? value : "invalid"}`}
-                    className="size-12 shrink-0 rounded-md border"
-                    style={{ backgroundColor: isHexColor(value) ? value : "transparent" }}
-                  />
-                  <div className="grid min-w-0 gap-1">
-                    <span className="text-xs text-muted-foreground">Saved color · sRGB</span>
-                    <output aria-label="Saved color hex" className="font-mono text-sm">
-                      {isHexColor(value) ? value.toUpperCase() : "Invalid HEX"}
-                    </output>
-                  </div>
-                </div>
-              </div>
-              <div className={showPresets ? "hidden" : "grid min-w-0 gap-3"}>
-                <ColorEditor
-                  color={value}
-                  model={colorModel}
-                  onModelChange={setColorModel}
-                  onChange={onChange}
-                  hexLabel={`${label} hex color`}
-                />
-              </div>
-              {showPresets && (
-                <div className="grid min-w-0 gap-3">
-                  <Input
-                    aria-label={`Search ${label} palette`}
-                    className={fieldClass}
-                    value={search}
-                    placeholder="Search red-500 or #ef44"
-                    onChange={(event) => setSearch(event.target.value)}
-                  />
-                  <div className="grid gap-3">
-                    {presetGroups.length === 0 && <p className="text-xs text-muted-foreground">No matching colors.</p>}
-                    {presetGroups.map(([family, colors]) => (
-                      <div className="grid min-w-0 grid-cols-6 gap-1" key={family}>
-                        <span className="col-span-6 text-xs text-muted-foreground">{family}</span>
-                        {colors.map((color) => (
-                          <button
-                            aria-label={color.name}
-                            aria-pressed={color.hex.toLowerCase() === value.toLowerCase()}
-                            className={`h-8 rounded border border-black/10 text-[10px] outline-none focus-visible:ring-2 focus-visible:ring-ring ${color.hex.toLowerCase() === value.toLowerCase() ? "ring-2 ring-ring ring-offset-1" : ""}`}
-                            key={color.name}
-                            title={color.name}
-                            type="button"
-                            style={{ backgroundColor: color.hex, color: contrastTextColor(color.hex) }}
-                            onClick={() => onChange(color.hex)}
-                          >
-                            {color.name.split("-").at(-1)}
-                          </button>
-                        ))}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </Popover.Popup>
-          </Popover.Positioner>
-        </Popover.Portal>
-      </Popover.Root>
-    </fieldset>
-  )
-}
-
-export function ExposureGraph({
-  setup,
-  preview,
-  increment,
-  selectedBand,
-  onSelect,
-  onFocusSelect = onSelect,
-  onChange,
-  onWidthChange,
-  onEditStart,
-  onEditEnd,
-  onEditColor,
-  onRemove,
-}: {
-  setup: Setup
-  preview: Pick<Preview, "minimum" | "maximum" | "unit">
-  increment: number
-  selectedBand: number
-  onSelect: (index: number) => void
-  onFocusSelect?: (index: number) => void
-  onChange: (index: number, stop: number) => void
-  onWidthChange: (index: number, width: number) => void
-  onEditStart?: () => void
-  onEditEnd?: () => void
-  onEditColor?: (index: number) => void
-  onRemove?: (index: number) => void
-}) {
-  const graph = useRef<HTMLDivElement>(null)
-  const pendingFocus = useRef<number | null>(null)
-  function focusBand(index: number) {
-    const control = graph.current?.querySelector<HTMLButtonElement>(`[data-band-center="${index}"]`)
-    pendingFocus.current = control ? null : index
-    control?.focus()
-  }
-  useEffect(() => {
-    if (pendingFocus.current === null) return
-    const index = Math.min(pendingFocus.current, setup.bands.length - 1)
-    const control = graph.current?.querySelector<HTMLButtonElement>(`[data-band-center="${index}"]`)
-    ;(control ?? graph.current)?.focus()
-    pendingFocus.current = null
-  }, [setup.bands, selectedBand])
-  const position = (value: number) =>
-    Math.max(0, Math.min(100, ((value - preview.minimum) / (preview.maximum - preview.minimum)) * 100))
-  const bounds =
-    setup.band_mode === "ire" ? ([preview.minimum, preview.maximum] as const) : ([-Infinity, Infinity] as const)
-  const interactiveBands = setup.fill_mode ? setup.bands.slice(0, -1) : setup.bands
-  const fillBands = setup.fill_mode ? [...setup.bands].sort((a, b) => a.stop - b.stop) : []
-  const belowIndexes = interactiveBands.flatMap((band, index) => (band.stop < preview.minimum ? [index] : []))
-  const aboveIndexes = interactiveBands.flatMap((band, index) => (band.stop > preview.maximum ? [index] : []))
-  const tickStep = Math.max(1, Math.ceil((preview.maximum - preview.minimum) / 14))
-  const ticks =
-    setup.band_mode === "stops"
-      ? [
-          ...new Set([
-            preview.minimum,
-            ...Array.from(
-              { length: Math.floor(preview.maximum / tickStep) - Math.ceil(preview.minimum / tickStep) + 1 },
-              (_, index) => (Math.ceil(preview.minimum / tickStep) + index) * tickStep,
-            ),
-            preview.maximum,
-          ]),
-        ]
-      : Array.from({ length: 11 }, (_, index) => index * 10)
-  const selected = interactiveBands[selectedBand]
-  const unitLabel = setup.band_mode === "stops" ? "stops from reference" : preview.unit
-  const selectedReadout =
-    selected &&
-    (setup.fill_mode
-      ? `Boundary ${selectedBand + 1} · ${selected.stop} ${preview.unit}`
-      : `Band ${selectedBand + 1} · center ${selected.stop} ${preview.unit} · total width ${Number((selected.width * 2).toFixed(6))} ${preview.unit} · boundaries ${Number((selected.stop - selected.width).toFixed(6))} to ${Number((selected.stop + selected.width).toFixed(6))} ${preview.unit}${selected.stop < preview.minimum || selected.stop > preview.maximum ? " · outside visible range" : ""}`)
-
-  function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return
-    const direction =
-      event.key === "ArrowUp" || event.key === "ArrowRight"
-        ? 1
-        : event.key === "ArrowDown" || event.key === "ArrowLeft"
-          ? -1
-          : null
-    if (direction === null) return
-    event.preventDefault()
-    onSelect(index)
-    onChange(index, stepBandValue(setup.bands[index].stop, direction, increment * (event.shiftKey ? 10 : 1), ...bounds))
-  }
-
-  function handlePointerMove(event: PointerEvent<HTMLButtonElement>, index: number) {
-    if (!event.currentTarget.hasPointerCapture(event.pointerId) || !graph.current) return
-    const graphBounds = graph.current.getBoundingClientRect()
-    const ratio = (event.clientX - graphBounds.left) / graphBounds.width
-    const value = preview.minimum + ratio * (preview.maximum - preview.minimum)
-    onChange(index, snapBandValue(value, increment, ...bounds))
-  }
-
-  function handleWidthPointerMove(event: PointerEvent<HTMLButtonElement>, index: number) {
-    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
-    const graphBounds = event.currentTarget.parentElement!.getBoundingClientRect()
-    const ratio = (event.clientX - graphBounds.left) / graphBounds.width
-    const edge = preview.minimum + ratio * (preview.maximum - preview.minimum)
-    onWidthChange(index, resizeBandWidth(setup.bands[index].stop, edge))
-  }
-
-  return (
-    <div className="grid gap-1">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs">
-        <span className="font-medium">Exposure · {unitLabel}</span>
-        <span className="text-muted-foreground">
-          Range {preview.minimum} to {preview.maximum} {preview.unit}
-          {setup.band_mode === "stops"
-            ? " · Reference 0 stops"
-            : ` · Neutral reference ${exposureReferenceValue(setup).toFixed(1)} IRE`}
-        </span>
-      </div>
-      <div
-        ref={graph}
-        tabIndex={setup.bands.length ? -1 : 0}
-        role="group"
-        data-exposure-graph
-        aria-keyshortcuts="Delete Backspace Alt+ArrowLeft Alt+ArrowRight"
-        onKeyDown={(event) => {
-          if (
-            event.defaultPrevented ||
-            event.nativeEvent.isComposing ||
-            isTypingTarget(event.target) ||
-            event.ctrlKey ||
-            event.metaKey
-          )
-            return
-          if (
-            event.altKey &&
-            !event.shiftKey &&
-            (event.key === "ArrowLeft" || event.key === "ArrowRight") &&
-            setup.bands.length
-          ) {
-            event.preventDefault()
-            const next = Math.max(
-              0,
-              Math.min(setup.bands.length - 1, selectedBand + (event.key === "ArrowLeft" ? -1 : 1)),
-            )
-            onSelect(next)
-            focusBand(next)
-          } else if (!event.altKey && !event.shiftKey && (event.key === "Delete" || event.key === "Backspace")) {
-            event.preventDefault()
-            if (event.repeat || !onRemove || !setup.bands[selectedBand] || (setup.fill_mode && setup.bands.length <= 2))
-              return
-            pendingFocus.current = selectedBand
-            onRemove(selectedBand)
-          }
-        }}
-        className="relative isolate flex h-28 touch-none overflow-hidden rounded-lg border bg-no-repeat bg-clip-padding"
-        style={{
-          backgroundColor: fillBands[0]?.color,
-          backgroundImage:
-            fillBands.length > 1
-              ? `linear-gradient(to right, ${fillBands.map((band, index) => `${band.color} ${index === 0 ? 0 : position(fillBands[index - 1].stop)}% ${index === fillBands.length - 1 ? 100 : position(band.stop)}%`).join(",")})`
-              : undefined,
-        }}
-        onPointerUp={onEditEnd}
-        onPointerCancel={onEditEnd}
-        onLostPointerCapture={onEditEnd}
-        aria-label={`Editable exposure graph from ${preview.minimum} to ${preview.maximum} ${preview.unit}`}
-      >
-        {setup.band_mode === "ire" && (
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 z-[1] border-l border-dashed border-current"
-            style={{ left: `${position(exposureReferenceValue(setup))}%` }}
-          />
-        )}
-        {setup.fill_mode &&
-          fillBands.map((band, index) => {
-            const left = index === 0 ? 0 : position(fillBands[index - 1].stop)
-            const right = index === fillBands.length - 1 ? 100 : position(band.stop)
-            return (
-              <button
-                key={`fill-color-${bandId(band)}`}
-                type="button"
-                aria-label={`Edit fill color ${index + 1}`}
-                title="Double-click to edit color; Enter or Space also opens the picker"
-                data-band-center={index === setup.bands.length - 1 ? index : undefined}
-                onFocus={() => onFocusSelect(index)}
-                className="absolute inset-y-0 bg-transparent focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-foreground"
-                style={{ left: `${left}%`, width: `${right - left}%` }}
-                onClick={(event) => {
-                  onSelect(index)
-                  if (event.detail === 0) onEditColor?.(index)
-                }}
-                onDoubleClick={() => onEditColor?.(index)}
-              />
-            )
-          })}
-        {setup.low_signal_warning && (
-          <Badge
-            className="pointer-events-none absolute bottom-1 left-1 z-30 shadow"
-            style={{ backgroundColor: setup.low_signal_hex, color: contrastTextColor(setup.low_signal_hex) }}
-            title="Low recorded-signal warning is enabled; shadow detail may be buried in noise"
-          >
-            Low signal
-          </Badge>
-        )}
-        {setup.high_signal_warning && (
-          <Badge
-            className="pointer-events-none absolute bottom-1 right-1 z-30 shadow"
-            style={{ backgroundColor: setup.high_signal_hex, color: contrastTextColor(setup.high_signal_hex) }}
-            title="High recorded-signal warning is enabled; one or more recorded channels may be clipped"
-          >
-            High signal
-          </Badge>
-        )}
-        {ticks
-          .filter((tick) => tick === 0)
-          .map((tick) => (
-            <span
-              aria-hidden="true"
-              className={`pointer-events-none absolute inset-y-0 z-[1] border-l mix-blend-difference ${tick === 0 ? "z-[2] border-l-2 border-white/90" : "border-white/35"}`}
-              data-scale-guide={tick}
-              key={`guide-${tick}`}
-              style={{ left: `${position(tick)}%` }}
-            />
-          ))}
-        {belowIndexes.length > 0 && (
-          <button
-            type="button"
-            className="absolute left-1 top-1 z-20 min-h-6 rounded bg-background/90 px-1 text-xs font-medium"
-            aria-label={`${belowIndexes.length} bands below the visible range`}
-            onClick={() => onSelect(belowIndexes[0])}
-          >
-            ← {belowIndexes.length} outside
-          </button>
-        )}
-        {aboveIndexes.length > 0 && (
-          <button
-            type="button"
-            className="absolute right-1 top-1 z-20 min-h-6 rounded bg-background/90 px-1 text-xs font-medium"
-            aria-label={`${aboveIndexes.length} bands above the visible range`}
-            onClick={() => onSelect(aboveIndexes[0])}
-          >
-            {aboveIndexes.length} outside →
-          </button>
-        )}
-        {!setup.fill_mode &&
-          setup.bands.map((band, index) => {
-            const left = position(band.stop - band.width)
-            const right = position(band.stop + band.width)
-            return (
-              <span
-                aria-hidden="true"
-                className="absolute inset-y-0"
-                data-band-width={index}
-                onPointerDown={() => {
-                  onSelect(index)
-                  focusBand(index)
-                }}
-                key={`width-${index}`}
-                style={{
-                  backgroundColor: band.color,
-                  left: `${left}%`,
-                  width: `${right - left}%`,
-                }}
-              />
-            )
-          })}
-        {!setup.fill_mode && selected && (
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 z-[2] border-2 border-dashed border-white outline outline-1 outline-black"
-            style={{
-              left: `${position(selected.stop - selected.width)}%`,
-              width: `${position(selected.stop + selected.width) - position(selected.stop - selected.width)}%`,
-            }}
-          />
-        )}
-        {setup.bands.map((band, index) => {
-          if (setup.fill_mode && index === setup.bands.length - 1) return null
-          const below = band.stop < preview.minimum
-          const above = band.stop > preview.maximum
-          const edge = below || above
-          return (
-            <Fragment key={bandId(band)}>
-              {!setup.fill_mode &&
-                [-1, 1].map((side) => (
-                  <button
-                    aria-label={`Resize ${side < 0 ? "left" : "right"} edge of band ${index + 1}`}
-                    aria-valuemin={0.1}
-                    aria-valuemax={Math.max(preview.maximum - preview.minimum, band.width)}
-                    aria-valuenow={band.width}
-                    aria-valuetext={`${Number((band.width * 2).toFixed(6))} ${preview.unit} total width`}
-                    className={`absolute inset-y-0 z-20 w-3 -translate-x-1/2 cursor-ew-resize bg-transparent outline-none after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:bg-white after:shadow after:outline after:outline-1 after:outline-black hover:after:w-1 focus-visible:ring-2 focus-visible:ring-ring ${selectedBand === index ? "after:w-1" : ""}`}
-                    key={`${bandId(band)}-${side}`}
-                    role="slider"
-                    style={{
-                      left: `${position(band.stop + side * band.width)}%`,
-                      zIndex: selectedBand === index ? 30 : undefined,
-                    }}
-                    type="button"
-                    onFocus={() => onFocusSelect(index)}
-                    onKeyDown={(event) => {
-                      if (event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return
-                      const direction =
-                        event.key === "ArrowRight" || event.key === "ArrowUp"
-                          ? 1
-                          : event.key === "ArrowLeft" || event.key === "ArrowDown"
-                            ? -1
-                            : 0
-                      if (!direction) return
-                      event.preventDefault()
-                      onSelect(index)
-                      onWidthChange(
-                        index,
-                        Math.max(0.1, Number((band.width + direction * side * (event.shiftKey ? 1 : 0.1)).toFixed(6))),
-                      )
-                    }}
-                    onPointerDown={(event) => {
-                      onEditStart?.()
-                      onSelect(index)
-                      event.currentTarget.setPointerCapture(event.pointerId)
-                    }}
-                    onPointerMove={(event) => handleWidthPointerMove(event, index)}
-                  />
-                ))}
-              {(!edge || selectedBand === index) && (
-                <button
-                  key={`handle-${bandId(band)}`}
-                  data-band-center={index}
-                  type="button"
-                  className={
-                    setup.fill_mode
-                      ? `absolute inset-y-0 z-10 w-6 -translate-x-1/2 cursor-ew-resize bg-transparent after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:bg-white after:outline after:outline-1 after:outline-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selectedBand === index ? "after:w-1" : ""}`
-                      : `absolute z-10 size-4 cursor-ew-resize rounded-full border-2 border-white shadow outline outline-1 outline-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selectedBand === index ? "ring-2 ring-ring ring-offset-2" : ""}`
-                  }
-                  style={{
-                    left: `${position(band.stop)}%`,
-                    zIndex: selectedBand === index ? 40 : undefined,
-                    ...(setup.fill_mode
-                      ? {}
-                      : {
-                          backgroundColor: band.color,
-                          color: contrastTextColor(band.color),
-                          top: edge ? "70%" : "50%",
-                          transform: edge ? `translate(${below ? "0" : "-100%"}, -50%)` : "translate(-50%, -50%)",
-                        }),
-                  }}
-                  role="slider"
-                  aria-label={
-                    setup.fill_mode
-                      ? `Boundary between colors ${index + 1} and ${index + 2}`
-                      : `Band ${index + 1} center`
-                  }
-                  aria-valuemin={Math.min(preview.minimum, band.stop)}
-                  aria-valuemax={Math.max(preview.maximum, band.stop)}
-                  aria-valuenow={band.stop}
-                  aria-valuetext={`${band.stop} ${preview.unit}${edge ? ", outside visible range" : ""}`}
-                  title={`${band.stop} ${preview.unit}${edge ? " · outside visible range" : " · drag to move"}`}
-                  onClick={() => onSelect(index)}
-                  onFocus={() => onFocusSelect(index)}
-                  onKeyDown={(event) => handleKeyDown(event, index)}
-                  onPointerDown={(event) => {
-                    onEditStart?.()
-                    onSelect(index)
-                    event.currentTarget.setPointerCapture(event.pointerId)
-                  }}
-                  onPointerMove={(event) => handlePointerMove(event, index)}
-                ></button>
-              )}
-            </Fragment>
-          )
-        })}
-      </div>
-      <div className="relative h-8 text-[10px] text-muted-foreground" data-exposure-scale aria-hidden="true">
-        {ticks.map((tick) => (
-          <span
-            className="absolute top-0 flex -translate-x-1/2 flex-col items-center"
-            key={tick}
-            style={{ left: `${position(tick)}%` }}
-          >
-            <span aria-hidden="true" className="h-2 border-l border-current" />
-            {tick > 0 ? `+${tick}` : tick}
-          </span>
-        ))}
-      </div>
-      {selectedReadout && (
-        <output className="text-[11px] text-muted-foreground" aria-live="polite">
-          {selectedReadout}
-        </output>
-      )}
-    </div>
-  )
+const modes = ["stops", "ire", "fill"] as const satisfies readonly Mode[]
+const bandModes: Record<Mode, { title: string; description: string }> = {
+  stops: { title: "Stops", description: "Mark exposure" },
+  ire: { title: "IRE", description: "Camera log level" },
+  fill: { title: "Fill", description: "Color every zone" },
 }
 
 function InfoTooltip({ text }: { text: string }) {
@@ -1297,12 +710,13 @@ export function App() {
   const [paletteRevision, setPaletteRevision] = useState(0)
   const [removingBandIndex, setRemovingBandIndex] = useState<number | null>(null)
   const importInput = useRef<HTMLInputElement>(null)
-  const colorTriggers = useRef(new Map<number, HTMLButtonElement>())
+  const colorTrigger = useRef<HTMLButtonElement>(null)
   const setPalettePreview = useCallback(
     (value: PalettePreview | null) => dispatch({ type: "palette-preview", value }),
     [],
   )
   const applyPalette = useCallback((next: Setup) => dispatch({ type: "edit", edit: () => next }), [])
+  const mobile = useMobileWorkspace()
   const mode: Mode = setup.fill_mode ? "fill" : setup.band_mode
   const graphMinimum = setup.band_mode === "ire" ? 0 : -graphRange
   const graphMaximum = setup.band_mode === "ire" ? 100 : graphRange
@@ -1506,44 +920,17 @@ export function App() {
       )
   }
 
-  const bandActions = (
-    <>
-      <Button
-        type="button"
-        variant="outline"
-        disabled={isGenerating || isLoadingSetup || !sessionReady}
-        onClick={addBand}
-      >
-        <Plus data-icon="inline-start" aria-hidden="true" />
-        Add band
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        aria-label="Undo last band edit"
-        disabled={!undo || isGenerating || isLoadingSetup || !sessionReady}
-        onClick={undoEdit}
-      >
-        <Undo2 data-icon="inline-start" aria-hidden="true" />
-        <WorkspaceActionText desktop="Undo last band edit" mobile="Undo" />
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        aria-label={`Remove band ${selectedBand + 1}`}
-        disabled={
-          !setup.bands[selectedBand] ||
-          (setup.fill_mode && setup.bands.length <= 2) ||
-          isGenerating ||
-          isLoadingSetup ||
-          !sessionReady
-        }
-        onClick={() => setRemovingBandIndex(selectedBand)}
-      >
-        <Trash2 data-icon="inline-start" aria-hidden="true" />
-        <WorkspaceActionText desktop="Remove" mobile="" />
-      </Button>
-    </>
+  const locked = isGenerating || isLoadingSetup || !sessionReady
+  const beginEdit = () => dispatch({ type: "begin" })
+  const endEdit = () => dispatch({ type: "end" })
+  const statusBar = (
+    <BandStatusBar
+      setup={setup}
+      scale={graphPreview}
+      selectedBand={selectedBand}
+      canUndo={Boolean(undo) && !locked}
+      onUndo={undoEdit}
+    />
   )
   const newLut = startingLut ? (
     <NewLut
@@ -1587,7 +974,32 @@ export function App() {
             setReturningToEditor(true)
             setStartingLut(true)
           }}
-          busy={isGenerating || isLoadingSetup || !sessionReady}
+          busy={locked}
+          status={statusBar}
+          stageTools={
+            <>
+              <div>
+                <h2 id="exposure-bands-title">Exposure bands</h2>
+                <p>{bandModes[mode].description}</p>
+              </div>
+              <RadioChoices
+                name="band-mode"
+                value={mode}
+                disabled={locked}
+                onChange={(value) => editSetup((current) => changeMode(current, value, catalog.palette))}
+                className="workspace-mode"
+                aria-label="Band mode"
+              >
+                {modes.map((value) => (
+                  <label key={value}>
+                    <Radio value={value} />
+                    {bandModes[value].title}
+                    <span className="sr-only"> {bandModes[value].description}</span>
+                  </label>
+                ))}
+              </RadioChoices>
+            </>
+          }
           illustration={() => (
             <section id="photo-result" className="flex min-w-0 flex-col gap-4">
               <h3 className="text-base font-semibold">Quick illustration</h3>
@@ -1603,14 +1015,7 @@ export function App() {
           shortcuts={!startingLut && <KeyboardHelp canUndo={Boolean(undo)} onUndo={undoEdit} />}
           stage={(openBands) => (
             <>
-              <ExposurePreview
-                setup={setup}
-                preview={palettePreview}
-                minimum={graphMinimum}
-                maximum={graphMaximum}
-                unit={graphPreview.unit}
-              />
-              <fieldset disabled={isGenerating || isLoadingSetup || !sessionReady} className="workspace-graph">
+              <fieldset disabled={locked} className="workspace-graph">
                 <ExposureGraph
                   setup={setup}
                   preview={graphPreview}
@@ -1625,10 +1030,10 @@ export function App() {
                   onEditColor={(index) => {
                     selectBand(index)
                     openBands()
-                    requestAnimationFrame(() => colorTriggers.current.get(bandId(setup.bands[index]))?.click())
+                    requestAnimationFrame(() => colorTrigger.current?.click())
                   }}
-                  onEditStart={() => dispatch({ type: "begin" })}
-                  onEditEnd={() => dispatch({ type: "end" })}
+                  onEditStart={beginEdit}
+                  onEditEnd={endEdit}
                   onChange={(index, stop) =>
                     editSetup(
                       (current) =>
@@ -1641,30 +1046,13 @@ export function App() {
                   onWidthChange={(index, width) => editSetup((current) => updateBand(current, index, { width }), index)}
                 />
               </fieldset>
-              <div className="workspace-band-toolbar">
-                <div className="workspace-band-picker" role="group" aria-label="Select exposure band">
-                  {setup.bands.map((band, index) => (
-                    <Button
-                      key={bandId(band)}
-                      type="button"
-                      variant={selectedBand === index ? "secondary" : "ghost"}
-                      aria-pressed={selectedBand === index}
-                      aria-label={`Select band ${index + 1}`}
-                      disabled={isGenerating || isLoadingSetup || !sessionReady}
-                      onClick={() => {
-                        selectBand(index)
-                        openBands()
-                      }}
-                    >
-                      <span className="workspace-swatch" style={{ backgroundColor: band.color }} aria-hidden="true" />
-                      {index + 1}
-                    </Button>
-                  ))}
-                </div>
-                <div className="workspace-mobile-band-actions">{bandActions}</div>
-              </div>
-              <ImportedLookPreview setup={setup} />
-              <p className="workspace-stage-hint">Select a band to edit its color and exposure range.</p>
+              <ExposurePreview
+                setup={setup}
+                preview={palettePreview}
+                minimum={graphMinimum}
+                maximum={graphMaximum}
+                unit={graphPreview.unit}
+              />
             </>
           )}
           feedback={
@@ -1731,6 +1119,7 @@ export function App() {
                 <label className="grid gap-1 text-sm font-medium">
                   Saved setup in this browser
                   <NativeSelect
+                    id="saved-setup"
                     className={fieldClass}
                     value={selectedPreset}
                     onChange={(event) => {
@@ -1933,294 +1322,126 @@ export function App() {
           </WorkspacePanel>
           <WorkspacePanel value="presets">
             <div className="workspace-preset-panel">
-              <h2 className="workspace-desktop-heading font-semibold">Exposure presets</h2>
               <ExposurePresets setup={setup} palette={catalog.palette} onApply={applySelectedExposurePreset} />
             </div>
           </WorkspacePanel>
           <WorkspacePanel value="bands">
-            <Card id="exposure-bands" className="min-w-0 scroll-mt-6 overflow-visible">
-              <CardHeader className="grid gap-4">
-                <div className="workspace-band-title">
-                  <CardTitle className="text-lg font-semibold">
-                    <h2>Exposure bands</h2>
-                  </CardTitle>
-                </div>
-                <div className="workspace-band-actions flex flex-wrap items-center gap-2">{bandActions}</div>
-                <div className="workspace-band-controls">
-                  <RadioChoices
-                    name="band-mode"
-                    value={mode}
-                    onChange={(value) => editSetup((current) => changeMode(current, value, catalog.palette))}
-                    className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,5rem),1fr))] gap-2"
-                    aria-label="Band mode"
-                  >
-                    <legend className="sr-only">Band mode</legend>
-                    {(
-                      [
-                        ["stops", "Stops", "Mark exposure", "−7   0   +7"],
-                        ["ire", "IRE", "Camera log level", "0   50   100"],
-                        ["fill", "Fill", "Color every zone", "Low → High"],
-                      ] as const
-                    ).map(([value, title, description, scale]) => (
-                      <label
-                        key={value}
-                        className={`relative grid min-w-0 cursor-pointer gap-2 rounded-lg border p-2.5 has-focus-visible:ring-2 has-focus-visible:ring-ring ${mode === value ? "border-foreground bg-muted" : "hover:bg-muted/50"}`}
-                      >
-                        <Radio value={value} className="absolute inset-0 size-full cursor-pointer opacity-0" />
-                        <span aria-hidden="true" className="workspace-mode-preview block">
-                          <BandStrip
-                            setup={applyExposurePreset(
-                              setup,
-                              catalog.palette,
-                              value === "ire" ? "camera-ire" : value === "fill" ? "contrast-checker" : "three-band",
-                            )}
-                            minimum={value === "ire" ? 0 : -7}
-                            maximum={value === "ire" ? 100 : 7}
-                          />
-                        </span>
-                        <span
-                          aria-hidden="true"
-                          className="flex justify-between text-[10px] tabular-nums text-muted-foreground"
-                        >
-                          <span>{scale}</span>
-                          <span>{mode === value ? "✓" : ""}</span>
-                        </span>
-                        <span className="text-sm font-semibold">{title}</span>
-                        <span className="text-xs text-muted-foreground">{description}</span>
-                      </label>
-                    ))}
-                  </RadioChoices>
-                  {mode === "ire" && (
-                    <p className="text-xs text-muted-foreground">
-                      {setup.ire_basis === "camera"
-                        ? `${setup.profile} · camera-log input · full-code-range scale`
-                        : "Legacy setup · target-display IRE"}
-                      {setup.ire_basis !== "camera" && (
-                        <>
-                          {" "}
-                          ·{" "}
-                          <button
-                            type="button"
-                            className="font-medium text-foreground underline"
-                            onClick={() => editSetup((current) => changeMode(current, "ire", catalog.palette))}
-                          >
-                            Switch to camera-log IRE
-                          </button>
-                        </>
-                      )}
-                    </p>
-                  )}
-                  <div className="mt-4 grid min-w-0 gap-5">
-                    {(!setup.fill_mode || setup.band_mode === "stops") && (
-                      <section className="grid gap-3 border-t pt-4" aria-label="Adjust bands and graph">
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          {!setup.fill_mode && (
-                            <label className="grid min-w-0 gap-1.5 text-xs font-medium">
-                              All band widths ({mode === "ire" ? "IRE" : "stops"})
-                              <BandNumberInput
-                                aria-label={`All band widths (${mode === "ire" ? "IRE" : "stops"})`}
-                                className={fieldClass}
-                                disabled={setup.bands.length === 0}
-                                min={0}
-                                placeholder="Mixed"
-                                step={0.2}
-                                value={
-                                  setup.bands.length && setup.bands.every((band) => band.width === setup.bands[0].width)
-                                    ? setup.bands[0].width * 2
-                                    : ""
-                                }
-                                onChange={(width) =>
-                                  editSetup((current) =>
-                                    current.bands.reduce(
-                                      (result, _, index) => updateBand(result, index, { width: width / 2 }),
-                                      current,
-                                    ),
-                                  )
-                                }
-                              />
-                            </label>
-                          )}
-                          {setup.band_mode === "stops" && (
-                            <div className="grid gap-2">
-                              <ChoiceField
-                                label="Movement increment"
-                                value={String(stopIncrement)}
-                                onChange={(value) => setStopIncrement(Number(value) as 1 | 0.5 | 0.25)}
-                                options={[
-                                  { value: "1", label: "1 stop" },
-                                  { value: "0.5", label: "½ stop" },
-                                  { value: "0.25", label: "¼ stop" },
-                                ]}
-                              />
-                              <p className="text-xs text-muted-foreground">
-                                Sets the step for dragging band centers or Fill dividers and for arrow keys. Bands stay
-                                where they are until you next move them; typed values stay exact, and width handles use
-                                finer steps.
-                              </p>
-                            </div>
-                          )}
-                          {setup.band_mode === "stops" && (
-                            <WorkspaceDisclosure className="sm:col-span-2" title={`Graph view · ±${graphRange} stops`}>
-                              <label className="grid gap-2 text-sm">
-                                Visible range (± stops)
-                                <BandNumberInput
-                                  aria-label="Visible range (± stops)"
-                                  className={fieldClass}
-                                  value={graphRange}
-                                  min={1}
-                                  max={20}
-                                  step={1}
-                                  onChange={(value) => setGraphRange(Math.round(value))}
-                                />
-                                <span className="text-xs text-muted-foreground">
-                                  1–20 stops. Zooms the graph; your bands stay unchanged.
-                                </span>
-                              </label>
-                            </WorkspaceDisclosure>
-                          )}
-                        </div>
-                      </section>
-                    )}
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent className="grid gap-4">
-                {graphPreview ? (
-                  <>
-                    <Table
-                      className="band-table table-fixed min-w-[29rem]"
-                      role="table"
-                      aria-label="Band colors and positions"
-                    >
-                      <caption className="caption-bottom pt-2 text-left text-xs text-muted-foreground sm:hidden">
-                        Scroll sideways for position and width.
-                      </caption>
-                      <TableHeader className="text-left text-xs">
-                        <TableRow>
-                          <TableHead className="whitespace-normal w-44 px-3 py-2">Color</TableHead>
-                          <TableHead className="whitespace-normal px-3 py-2">
-                            {setup.fill_mode
-                              ? "Boundary to next color"
-                              : mode === "ire"
-                                ? "Position (IRE)"
-                                : "Position (stops)"}
-                          </TableHead>
-                          <TableHead className="whitespace-normal px-3 py-2">
-                            {setup.fill_mode ? "Coverage" : `Total width (${mode === "ire" ? "IRE" : "stops"})`}
-                          </TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {setup.bands.map((band, index) => (
-                          <TableRow
-                            className={`border-t ${selectedBand === index ? "bg-accent/60" : ""}`}
-                            data-selected={selectedBand === index}
-                            key={bandId(band)}
-                            onFocus={() => selectBand(index)}
-                            onClick={() => selectBand(index)}
-                          >
-                            <TableCell className="whitespace-normal p-2">
-                              <span className="band-field-label" aria-hidden="true">
-                                Color
-                              </span>
-                              <ColorPicker
-                                hideLabel
-                                triggerRef={(element) => {
-                                  if (element) colorTriggers.current.set(bandId(band), element)
-                                  else colorTriggers.current.delete(bandId(band))
-                                }}
-                                label={`Band ${index + 1} color`}
-                                value={band.color}
-                                onChange={(color) =>
-                                  editSetup((current) => updateBand(current, index, { color }), index)
-                                }
-                              />
-                            </TableCell>
-                            <TableCell className="whitespace-normal p-2">
-                              <span className="band-field-label" aria-hidden="true">
-                                {setup.fill_mode ? "Next boundary" : `Position (${mode === "ire" ? "IRE" : "stops"})`}
-                              </span>
-                              {setup.fill_mode && index === setup.bands.length - 1 ? (
-                                <span className="text-muted-foreground">—</span>
-                              ) : (
-                                <BandNumberInput
-                                  aria-label={
-                                    setup.fill_mode
-                                      ? `Next boundary after color ${index + 1}`
-                                      : `Band ${index + 1} position (${mode === "ire" ? "IRE" : "stops"})`
-                                  }
-                                  className={fieldClass}
-                                  step={movementIncrement}
-                                  min={mode === "ire" ? 0 : undefined}
-                                  max={mode === "ire" ? 100 : undefined}
-                                  value={band.stop}
-                                  onChange={(stop) =>
-                                    editSetup(
-                                      (current) =>
-                                        setup.fill_mode
-                                          ? updateFillBoundary(current, index, stop, movementIncrement)
-                                          : updateBand(current, index, { stop }),
-                                      index,
-                                    )
-                                  }
-                                />
-                              )}
-                            </TableCell>
-                            <TableCell className="whitespace-normal p-2">
-                              <span className="band-field-label" aria-hidden="true">
-                                {setup.fill_mode ? "Coverage" : `Total width (${mode === "ire" ? "IRE" : "stops"})`}
-                              </span>
-                              {setup.fill_mode ? (
-                                <span className="text-sm text-muted-foreground">
-                                  {index === setup.bands.length - 1 ? "Fills the rest" : "Until next boundary"}
-                                </span>
-                              ) : (
-                                <BandNumberInput
-                                  aria-label={`Band ${index + 1} total width (${mode === "ire" ? "IRE" : "stops"})`}
-                                  className={fieldClass}
-                                  min={0}
-                                  step={0.2}
-                                  value={band.width * 2}
-                                  onChange={(width) =>
-                                    editSetup((current) => updateBand(current, index, { width: width / 2 }), index)
-                                  }
-                                />
-                              )}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                    {setup.bands.length === 0 && (
-                      <Empty className="p-4">
-                        <EmptyDescription>
-                          No bands yet. Choose Add band to start, or choose an arrangement in Presets.
-                        </EmptyDescription>
-                      </Empty>
-                    )}
-                    <p role="status" className="empty:hidden text-sm">
-                      {bandStatus}
-                    </p>
-                    {preview?.warnings.map((warning) => (
-                      <p className="text-sm text-amber-700 dark:text-amber-300" key={warning}>
-                        {warning}
-                      </p>
-                    ))}
-                  </>
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    {browserOnly
-                      ? "The browser build creates LUTs locally; exposure preview is not included in this release."
-                      : "Preparing preview…"}
+            <BandInspector
+              setup={setup}
+              scale={graphPreview}
+              selectedBand={selectedBand}
+              increment={movementIncrement}
+              disabled={locked}
+              colorTriggerRef={colorTrigger}
+              onSelect={selectBand}
+              onEdit={editSetup}
+              onEditStart={beginEdit}
+              onEditEnd={endEdit}
+              onAdd={addBand}
+              onRemove={setRemovingBandIndex}
+              status={
+                <>
+                  <p role="status" className="empty:hidden text-sm">
+                    {bandStatus}
                   </p>
+                  {preview?.warnings.map((warning) => (
+                    <p className="text-sm text-warning-foreground" key={warning}>
+                      {warning}
+                    </p>
+                  ))}
+                  {validationError && (
+                    <Alert variant="error">
+                      <AlertDescription>{validationError}</AlertDescription>
+                    </Alert>
+                  )}
+                  {mobile && statusBar}
+                </>
+              }
+            />
+            {mode === "ire" && (
+              <p className="band-mode-note">
+                {setup.ire_basis === "camera"
+                  ? `${setup.profile} · camera-log input · full-code-range scale`
+                  : "Legacy setup · target-display IRE"}
+                {setup.ire_basis !== "camera" && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => editSetup((current) => changeMode(current, "ire", catalog.palette))}
+                  >
+                    Switch to camera-log IRE
+                  </Button>
                 )}
-                {validationError && (
-                  <Alert variant="error">
-                    <AlertDescription>{validationError}</AlertDescription>
-                  </Alert>
+              </p>
+            )}
+            {(!setup.fill_mode || setup.band_mode === "stops") && (
+              <section className="band-options" aria-label="Adjust bands and graph">
+                {!setup.fill_mode && (
+                  <Field className="band-field">
+                    <FieldTitle>All band widths</FieldTitle>
+                    <div className="band-value">
+                      <BandNumberInput
+                        aria-label={`All band widths (${mode === "ire" ? "IRE" : "stops"})`}
+                        disabled={setup.bands.length === 0}
+                        min={0}
+                        placeholder="Mixed"
+                        step={0.2}
+                        value={
+                          setup.bands.length && setup.bands.every((band) => band.width === setup.bands[0].width)
+                            ? setup.bands[0].width * 2
+                            : ""
+                        }
+                        onChange={(width) =>
+                          editSetup((current) =>
+                            current.bands.reduce(
+                              (result, _, index) => updateBand(result, index, { width: width / 2 }),
+                              current,
+                            ),
+                          )
+                        }
+                      />
+                      <span aria-hidden="true">{graphPreview.unit}</span>
+                    </div>
+                  </Field>
                 )}
-              </CardContent>
-            </Card>
+                {setup.band_mode === "stops" && (
+                  <>
+                    <div className="grid gap-2">
+                      <ChoiceField
+                        label="Movement increment"
+                        value={String(stopIncrement)}
+                        onChange={(value) => setStopIncrement(Number(value) as 1 | 0.5 | 0.25)}
+                        options={[
+                          { value: "1", label: "1 stop" },
+                          { value: "0.5", label: "½ stop" },
+                          { value: "0.25", label: "¼ stop" },
+                        ]}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        The step for dragging, the position slider and arrow keys. Typed values stay exact.
+                      </p>
+                    </div>
+                    <WorkspaceDisclosure title={`Graph view · ±${graphRange} stops`}>
+                      <label className="grid gap-2 text-sm">
+                        Visible range (± stops)
+                        <BandNumberInput
+                          aria-label="Visible range (± stops)"
+                          className={fieldClass}
+                          value={graphRange}
+                          min={1}
+                          max={20}
+                          step={1}
+                          onChange={(value) => setGraphRange(Math.round(value))}
+                        />
+                        <span className="text-xs text-muted-foreground">
+                          1–20 stops. Zooms the graph; your bands stay unchanged.
+                        </span>
+                      </label>
+                    </WorkspaceDisclosure>
+                  </>
+                )}
+              </section>
+            )}
           </WorkspacePanel>
           <WorkspacePanel value="palette">
             <PaletteEditor
@@ -2318,6 +1539,7 @@ export function App() {
                 <label className="grid gap-1 text-sm font-medium">
                   Preset name
                   <Input
+                    id="setup-name"
                     className={fieldClass}
                     value={presetName}
                     onChange={(event) => setPresetName(event.target.value)}
@@ -2401,12 +1623,7 @@ export function App() {
                           className="size-3 shrink-0 rounded-sm"
                           style={{ backgroundColor: band.color }}
                         />
-                        <span>
-                          {setup.fill_mode
-                            ? `${index === 0 ? "−∞" : setup.bands[index - 1].stop} to ${index === setup.bands.length - 1 ? "+∞" : band.stop}`
-                            : `${Number((band.stop - band.width).toFixed(3))} to ${Number((band.stop + band.width).toFixed(3))}`}{" "}
-                          {setup.band_mode === "stops" ? "stops" : "IRE"}
-                        </span>
+                        <span>{formatBandRange(setup, index)}</span>
                       </li>
                     ))}
                   </ul>

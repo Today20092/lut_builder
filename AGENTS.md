@@ -46,7 +46,10 @@ checks above. For a focused run, use `uv run pytest -q tests/test_setup.py`, rep
 the path with the affected test file. CI's Python checks are defined in
 [python.yml](.github/workflows/python.yml).
 
-For frontend changes, run these commands from `frontend/`:
+For frontend changes, use `pnpm verify:fast` during iteration. After locked
+installation, `pnpm verify:full` covers the frontend checks below, including
+browser acceptance and screenshots. See [verification commands](docs/testing/ui-quality.md)
+for scope and reports. Individual commands from `frontend/`:
 
 ```sh
 pnpm install --frozen-lockfile
@@ -56,7 +59,7 @@ pnpm build
 ```
 
 For markup, control or accessible-name changes, also run `pnpm check:browser`: it
-builds in Pages mode and runs the same browser acceptance test as CI (about 30 seconds).
+builds in Pages mode and runs the same browser acceptance test as CI.
 
 For LUT calculation or camera-profile changes in Python or TypeScript, also run this
 from the repository root; `pnpm test` does not include it:

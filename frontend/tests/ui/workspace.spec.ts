@@ -78,6 +78,25 @@ async function bandMode(page: Page, name: string, change = false) {
   else await expect(radio).toBeChecked()
 }
 
+/** One numbered swatch per band, in exposure order. */
+function bandSwatches(page: Page) {
+  return page.getByRole("group", { name: "Select exposure band", exact: true }).getByRole("button")
+}
+
+function backgroundHex(items: Locator) {
+  return items.evaluateAll((nodes) =>
+    nodes.map(
+      (node) =>
+        "#" +
+        getComputedStyle(node)
+          .backgroundColor.match(/\d+/g)!
+          .slice(0, 3)
+          .map((channel) => Number(channel).toString(16).padStart(2, "0"))
+          .join(""),
+    ),
+  )
+}
+
 async function accessible(page: Page) {
   await page.evaluate(() => window.scrollTo(0, 0))
   const section = await page.locator(".workspace").getAttribute("data-section")
@@ -134,6 +153,8 @@ async function accessible(page: Page) {
       const band = equivalent.match(/(?:Band |color )(\d+)/)?.[1]
       if (band && !(await field.isVisible())) {
         const selector = page.getByRole("button", { name: `Select band ${band}`, exact: true })
+        // The scale stays on screen beside other desktop panels; its fields are in Edit.
+        if (!(await selector.isVisible())) await panel(page, "Bands")
         const bounds = (await selector.boundingBox())!
         expect(bounds.width).toBeGreaterThanOrEqual(44)
         expect(bounds.height).toBeGreaterThanOrEqual(44)
@@ -235,33 +256,100 @@ test("frequent choices stay visible and numeric graph preferences preserve valid
   await accessible(page)
 })
 
+/** Chromium keeps stale rem container queries when a script changes the root size, so lay the page out afresh. */
+async function enlargeText(page: Page, rootSize: number, width: number) {
+  await page.setViewportSize({ width, height: page.viewportSize()!.height })
+  await page.evaluate((size) => {
+    document.documentElement.style.fontSize = `${size}px`
+    document.body.style.display = "none"
+    void document.body.offsetHeight
+    document.body.style.display = ""
+  }, rootSize)
+}
+
 test("enlarged phone text keeps navigation reachable without sideways scrolling @checks", async ({ page }) => {
   test.skip(page.viewportSize()!.width >= 960, "Phone navigation contract")
-  await page.evaluate(() => {
-    document.documentElement.style.fontSize = "200%"
-  })
-  for (const name of ["Settings", "Edit", "Presets", "Media", "Settings"]) {
-    await panel(page, name)
-    await page.evaluate(
-      () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
-    )
-    const overflow = await page.locator("body *").evaluateAll((elements) =>
-      elements
-        .filter((element) => {
-          const bounds = element.getBoundingClientRect()
-          return bounds.width > 0 && bounds.right > innerWidth + 1
-        })
-        .map((element) => `${element.tagName}.${element.className}`)
-        .slice(-12),
-    )
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-      `${name}: ${overflow.join(", ")}`,
-    ).toBeLessThanOrEqual(page.viewportSize()!.width)
-    if (name === "Edit") await page.screenshot({ path: `test-results/enlarged-edit-${test.info().project.name}.png` })
-    const bounds = (await page.getByRole("navigation", { name: "Mobile navigation" }).boundingBox())!
-    expect(bounds.y + bounds.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1)
+  for (const width of [320, page.viewportSize()!.width]) {
+    await enlargeText(page, 32, width)
+    for (const name of ["Settings", "Edit", "Palette", "Presets", "Media", "Settings"]) {
+      await panel(page, name)
+      await page.evaluate(
+        () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+      )
+      const overflow = await page.locator("body *").evaluateAll((elements) =>
+        elements
+          .filter((element) => {
+            const bounds = element.getBoundingClientRect()
+            return bounds.width > 0 && bounds.right > innerWidth + 1
+          })
+          .map((element) => `${element.tagName}.${element.className}`)
+          .slice(-12),
+      )
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        `${width}px ${name}: ${overflow.join(", ")}`,
+      ).toBeLessThanOrEqual(width)
+      if (name === "Edit")
+        await page.screenshot({ path: `test-results/enlarged-edit-${width}-${test.info().project.name}.png` })
+      const bounds = (await page.getByRole("navigation", { name: "Mobile navigation" }).boundingBox())!
+      expect(bounds.y + bounds.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1)
+    }
   }
+})
+
+test("enlarged phone text keeps the app name, Export and pinned scale intact @checks", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 960, "Phone header contract")
+  const { width: projectWidth, height } = page.viewportSize()!
+  const header = page.locator(".workspace-header")
+  const stage = page.locator(".workspace-stage")
+  const title = header.getByRole("heading", { name: "LUT Builder", exact: true })
+  const exportButton = header.getByRole("button", { name: "Export LUT", exact: true })
+  for (const width of [320, projectWidth]) {
+    // Both sides of the point where the header stacks and the scale stops pinning.
+    for (const rootSize of [16, width / 18.1, width / 17.9, width / 17, 32]) {
+      const state = `${width}px at ${rootSize.toFixed(1)}px text`
+      await enlargeText(page, rootSize, width)
+      await page.evaluate(() => window.scrollTo(0, 0))
+      // Compare the painted glyphs with the boxes: a clipped name still has its full accessible name.
+      const clipped = await title.evaluate((element) => {
+        const range = document.createRange()
+        range.selectNodeContents(element)
+        const text = range.getBoundingClientRect()
+        const action = element.closest("header")!.querySelector(".workspace-header-actions")!.getBoundingClientRect()
+        const clips: string[] = []
+        for (let box: Element | null = element; box; box = box.parentElement) {
+          const bounds = box.getBoundingClientRect()
+          if (
+            getComputedStyle(box).overflowX !== "visible" &&
+            (text.left < bounds.left - 1 || text.right > bounds.right + 1)
+          )
+            clips.push(box.tagName)
+        }
+        if (text.left < 0 || text.right > innerWidth) clips.push("viewport")
+        if (text.right > action.left && text.bottom > action.top) clips.push("Export")
+        return clips
+      })
+      expect(clipped, `${state}: app name is clipped or covered`).toEqual([])
+      await expect(exportButton, state).toBeInViewport({ ratio: 1 })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), state).toBeLessThanOrEqual(width)
+      if (rootSize === 32)
+        await page.screenshot({ path: `test-results/enlarged-header-${width}-${test.info().project.name}.png` })
+
+      await page.evaluate(() => window.scrollTo(0, 600))
+      const pinnedHeader = (await header.boundingBox())!
+      const pinnedStage = (await stage.boundingBox())!
+      if (width / rootSize >= 18) {
+        expect(Math.abs(pinnedHeader.y), state).toBeLessThanOrEqual(1)
+        if (height >= 640)
+          expect(Math.abs(pinnedStage.y - pinnedHeader.y - pinnedHeader.height), state).toBeLessThanOrEqual(1)
+      } else {
+        expect(pinnedHeader.y + pinnedHeader.height, `${state}: header leaves room for editing`).toBeLessThanOrEqual(0)
+      }
+    }
+  }
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await exportButton.click()
+  await expect(page.getByRole("dialog", { name: "Export LUT", exact: true })).toBeVisible()
 })
 
 test("disclosures, palette layout and keyboard controls @checks", async ({ page }) => {
@@ -331,6 +419,7 @@ test("disclosures, palette layout and keyboard controls @checks", async ({ page 
 })
 
 test("accessibility in default, expanded and invalid states @checks", async ({ page }) => {
+  test.slow() // Ten full accessibility scans.
   for (const name of ["Bands", "Palette", "Presets", "Media", "Configure", "Setups", "Export"]) {
     await panel(page, name)
     await accessible(page)
@@ -348,49 +437,93 @@ test("accessibility in default, expanded and invalid states @checks", async ({ p
   await accessible(page)
 })
 
-test("band editor uses selected phone fields and a desktop table with confirmed removal @checks", async ({ page }) => {
-  const table = page.getByRole("table", { name: "Band colors and positions" })
-  if (page.viewportSize()!.width >= 960)
-    await expect(table.getByRole("columnheader", { name: "Color", exact: true })).toBeVisible()
-  await expect(table.getByRole("columnheader", { name: "Band", exact: true })).toHaveCount(0)
-  const row = table.locator("tbody tr").first()
-  const metrics = await row.evaluate((node) => {
-    const cells = Array.from(node.children).map((cell) => cell.getBoundingClientRect())
-    return { height: node.getBoundingClientRect().height, tops: cells.map((cell) => cell.top) }
-  })
-  if (page.viewportSize()!.width >= 960) {
-    expect(metrics.height).toBeLessThanOrEqual(160)
-    expect(Math.max(...metrics.tops) - Math.min(...metrics.tops)).toBeLessThanOrEqual(1)
-  } else {
-    expect(metrics.height).toBeGreaterThan(88)
-    await expect(page.getByRole("button", { name: "Select band 1", exact: true })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    )
-  }
-  await table.locator("..").screenshot({ path: `../.scratch/band-table-${test.info().project.name}.png` })
+test("inspector edits the selected band in fields, sliders and one undo step @checks", async ({ page }) => {
+  await panel(page, "Presets")
+  await applyPreset(page, "three-band")
+  await panel(page, "Bands")
+  const swatches = bandSwatches(page)
+  await expect(swatches).toHaveCount(3)
+  await swatches.nth(1).click()
+  await expect(swatches.nth(1)).toHaveAttribute("aria-pressed", "true")
+  await expect(page.getByRole("heading", { name: "Band 2", exact: true })).toBeVisible()
+  await expect(page.locator(".exposure-band-labels [data-selected]")).toHaveText("2")
+  const readout = page.locator(".band-status output")
+  const undo = page.getByRole("button", { name: "Undo last band edit", exact: true })
+  const position = page.getByRole("textbox", { name: "Band 2 position (stops)", exact: true })
+  const before = await position.inputValue()
+  const text = await readout.textContent()
+  expect(text).toMatch(/^Band 2 · [−+\d.]+ to [−+\d.]+ stops$/)
+
+  const slider = page.getByRole("slider", { name: "Adjust band 2 position in stops", exact: true })
+  await slider.press("ArrowRight")
+  expect(Number(await position.inputValue())).toBeCloseTo(Number(before) + 0.25, 5)
+  await expect(readout).not.toHaveText(text!)
+  await undo.click()
+  await expect(position).toHaveValue(before)
+
+  // A whole drag is one undo step.
+  const thumb = page.locator(".band-slider").first().locator('[data-slot="slider-thumb"]')
+  await thumb.scrollIntoViewIfNeeded()
+  const box = (await thumb.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 + 24, box.y + box.height / 2, { steps: 6 })
+  await page.mouse.move(box.x + box.width / 2 + 48, box.y + box.height / 2, { steps: 6 })
+  await page.mouse.up()
+  await expect(position).not.toHaveValue(before)
+  await undo.click()
+  await expect(position).toHaveValue(before)
+
+  await page.getByRole("slider", { name: "Adjust band 2 width in stops", exact: true }).press("ArrowRight")
+  await expect(undo).toBeEnabled()
+})
+
+test("phone inspector collapses without hiding band choice or the scale @checks", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 960, "The desktop inspector is always open")
+  const position = page.getByRole("textbox", { name: "Band 1 position (stops)", exact: true })
+  const toggle = page.getByRole("button", { name: "Band 1", exact: true })
+  await expect(toggle).toHaveAttribute("aria-expanded", "true")
+  await toggle.click()
+  await expect(position).toBeHidden()
+  await expect(bandSwatches(page).first()).toBeVisible()
+  await expect(page.locator(".band-status output")).toBeVisible()
+  await accessible(page)
+  // Choosing a band opens its fields; the heading closes and opens them too.
+  if (!(await position.isVisible())) await bandSwatches(page).first().click()
+  await expect(position).toBeVisible()
+  await toggle.click()
+  await expect(position).toBeHidden()
+  await toggle.click()
+  await expect(position).toBeVisible()
+})
+
+test("band editor keeps the exact fields and confirms removal @checks", async ({ page }) => {
+  await expect(page.getByRole("button", { name: "Select band 1", exact: true })).toHaveAttribute("aria-pressed", "true")
+  await page
+    .locator("#exposure-bands")
+    .screenshot({ path: `../.scratch/band-inspector-${test.info().project.name}.png` })
   const position = page.getByRole("textbox", { name: "Band 1 position (stops)", exact: true })
   await position.fill("-3.5")
   await position.press("Enter")
   await expect(position).toHaveValue("-3.5")
-  const count = await table.locator("tbody tr").count()
+  const count = await bandSwatches(page).count()
   await page.getByRole("button", { name: "Remove band 1", exact: true }).click()
   await page.getByRole("button", { name: "Confirm remove band 1", exact: true }).focus()
   await page.getByRole("button", { name: "Confirm remove band 1", exact: true }).click()
-  await expect(table.locator("tbody tr")).toHaveCount(count - 1)
+  await expect(bandSwatches(page)).toHaveCount(count - 1)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 
-test("sticky preview reflects recorded-signal warning toggles @checks", async ({ page }) => {
+test("exposure scale reflects recorded-signal warning toggles @checks", async ({ page }) => {
   await panel(page, "Configure")
-  const preview = page.getByRole("group", { name: "Persistent exposure preview", exact: true })
+  const scale = page.getByRole("group", { name: /^Editable exposure graph/ })
   for (const limit of ["Low", "High"]) {
     await disclosure(page, "Recorded-signal limit warnings")
     const toggle = page.getByRole("checkbox", {
       name: `${limit} recorded-signal warning`,
       exact: true,
     })
-    const indicator = preview.getByRole("img", { name: `${limit} signal enabled`, exact: true })
+    const indicator = scale.getByText(`${limit} signal`, { exact: true })
     await expect(indicator).toHaveCount(0)
     await toggle.check()
     if (page.viewportSize()!.width < 960) await panel(page, "Bands")
@@ -398,17 +531,17 @@ test("sticky preview reflects recorded-signal warning toggles @checks", async ({
     await panel(page, "Configure")
   }
   if (page.viewportSize()!.width < 960) await panel(page, "Bands")
-  const low = await preview.getByRole("img", { name: "Low signal enabled", exact: true }).boundingBox()
-  const high = await preview.getByRole("img", { name: "High signal enabled", exact: true }).boundingBox()
+  const low = await scale.getByText("Low signal", { exact: true }).boundingBox()
+  const high = await scale.getByText("High signal", { exact: true }).boundingBox()
   expect(low!.y).toBe(high!.y)
   expect(low!.x).toBeLessThan(high!.x)
-  await preview.screenshot({ path: `../.scratch/signal-preview-${test.info().project.name}.png` })
+  await scale.screenshot({ path: `../.scratch/signal-preview-${test.info().project.name}.png` })
   await panel(page, "Configure")
   await disclosure(page, "Recorded-signal limit warnings")
   await page.getByRole("checkbox", { name: "Low recorded-signal warning", exact: true }).uncheck()
   if (page.viewportSize()!.width < 960) await panel(page, "Bands")
-  await expect(preview.getByRole("img", { name: "Low signal enabled", exact: true })).toHaveCount(0)
-  await expect(preview.getByRole("img", { name: "High signal enabled", exact: true })).toBeVisible()
+  await expect(scale.getByText("Low signal", { exact: true })).toHaveCount(0)
+  await expect(scale.getByText("High signal", { exact: true })).toBeVisible()
   await accessible(page)
 })
 
@@ -438,6 +571,36 @@ test("standard false color is a starting palette and saved library stays concise
   await accessible(page)
 })
 
+test("palette draft keeps its decision buttons in view @checks", async ({ page }) => {
+  if (page.viewportSize()!.width >= 960) await page.setViewportSize({ width: 1280, height: 720 })
+  await panel(page, "Palette")
+  await page.locator('[data-palette="Reference emphasis"]').click()
+  const bottom = page.locator(page.viewportSize()!.width < 960 ? ".workspace-mobile-navigation" : ".band-status")
+  for (const name of ["Use palette", "Cancel"]) {
+    const bounds = (await page.locator(".exposure-preview").getByRole("button", { name, exact: true }).boundingBox())!
+    expect(bounds.y).toBeGreaterThanOrEqual(0)
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual((await bottom.boundingBox())!.y)
+  }
+})
+
+test("IRE position reads as a short number and keeps its exact value @checks", async ({ page }) => {
+  await panel(page, "Presets")
+  await page.getByRole("button", { name: "Use Detailed IRE", exact: true }).click()
+  await panel(page, "Bands")
+  const stored = () =>
+    page.evaluate(() => JSON.parse(localStorage.getItem("lut-builder.workspace-session.v1")!).bands[4]?.stop)
+  await expect.poll(stored).toBeGreaterThan(0)
+  const exact = await stored()
+  await bandSwatches(page).nth(4).click()
+  const position = page.getByRole("textbox", { name: "Band 5 position (IRE)", exact: true })
+  await expect(position).toHaveValue(String(Number(exact.toFixed(3))))
+  await position.focus()
+  await position.press("Enter")
+  await page.getByRole("button", { name: "Select band 1", exact: true }).click()
+  await expect(page.locator(".workspace-session-status")).toContainText("Session saved on this device.")
+  expect(await stored()).toBe(exact)
+})
+
 test("fill gradient stays inside the graph border @checks", async ({ page }) => {
   await bandMode(page, "Fill Color every zone", true)
   const graph = page.getByRole("group", { name: /^Editable exposure graph/ })
@@ -454,11 +617,11 @@ test("output summary shares the committed preview and shows ranges without hex c
   const output = page.locator("#export")
   const strip = output.getByRole("img", { name: "Exposure band coverage", exact: true })
   await expect(strip).toBeVisible()
-  const colors = (selector: Locator) =>
-    selector.locator("[data-preview-band]").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("fill")))
-  expect(await colors(output)).toEqual(
-    await colors(page.locator('[aria-label="Persistent exposure preview"] > button').first()),
-  )
+  expect(
+    await strip
+      .locator("[data-preview-band]")
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("fill")?.toLowerCase())),
+  ).toEqual(await backgroundHex(page.locator("[data-band-width]")))
   const ranges = output.getByRole("list", {
     name: "Output band colors and boundaries",
     exact: true,
@@ -496,25 +659,27 @@ test("preset sections apply existing standard and detailed arrangements @checks"
     expect(colors).toHaveLength(count)
     await page.getByRole("button", { name: `Use ${name}`, exact: true }).click()
     await panel(page, "Bands")
-    await expect(page.locator('table[aria-label="Band colors and positions"] tbody tr')).toHaveCount(count)
-    const applied = await page
-      .locator('table[aria-label="Band colors and positions"] input[aria-label$=" hex value"]')
-      .evaluateAll((fields) => fields.map((field) => (field as HTMLInputElement).value))
-    expect(applied).toEqual(colors)
+    await expect(bandSwatches(page)).toHaveCount(count)
+    expect(await backgroundHex(bandSwatches(page))).toEqual(colors.map((color) => color?.toLowerCase()))
     await page.getByRole("button", { name: "Undo last band edit", exact: true }).click()
-    await expect(page.locator('table[aria-label="Band colors and positions"] tbody tr')).toHaveCount(1)
+    await expect(bandSwatches(page)).toHaveCount(1)
   }
 })
 
-test("mode choices have visible examples and routine recovery stays in Setups @checks", async ({ page }) => {
+test("mode choices explain themselves and routine recovery stays in Setups @checks", async ({ page }) => {
   await expect(page.locator(".workspace-session-status")).toBeHidden()
   await expect(page.getByRole("button", { name: "Restore previous setup", exact: true })).toBeHidden()
 
   const choices = page.getByRole("radiogroup", { name: "Band mode", exact: true })
-  await expect(choices.locator(".workspace-mode-preview svg")).toHaveCount(3)
-  for (const preview of await choices.locator(".workspace-mode-preview svg").all()) {
-    await expect(preview).toBeVisible()
-    expect(await preview.locator("rect").count()).toBeGreaterThanOrEqual(3)
+  await expect(choices.getByRole("radio")).toHaveCount(3)
+  const tools = page.locator(".workspace-stage-tools")
+  for (const [name, description] of [
+    ["IRE", "Camera log level"],
+    ["Fill", "Color every zone"],
+    ["Stops", "Mark exposure"],
+  ]) {
+    await choices.getByRole("radio", { name: `${name} ${description}`, exact: true }).check()
+    await expect(tools.getByText(description, { exact: true }).first()).toBeVisible()
   }
   await panel(page, "Setups")
   await expect(page.locator(".workspace-session-status")).toBeVisible()
@@ -527,6 +692,8 @@ test("mode choices have visible examples and routine recovery stays in Setups @c
       save.call(this, key, value)
     }
   })
+  // The accessibility pass leaves whichever band it checked last selected.
+  await page.getByRole("button", { name: "Select band 1", exact: true }).click()
   const position = page.getByRole("textbox", { name: "Band 1 position (stops)", exact: true })
   await position.fill("0.5")
   await position.press("Enter")
@@ -536,11 +703,12 @@ test("mode choices have visible examples and routine recovery stays in Setups @c
 })
 
 test("complete presets lead into editable bands and undo without changing configuration @checks", async ({ page }) => {
+  const initial = await bandSwatches(page).count()
+  expect(initial).toBe(1)
   await panel(page, "Configure")
   const camera = page.getByLabel("Camera recording", { exact: false })
   await camera.selectOption("Panasonic V-Log")
   const cameraBefore = await camera.inputValue()
-  const initial = await page.locator('table[aria-label="Band colors and positions"] tbody tr').count()
   await panel(page, "Palette")
   await page.getByRole("button", { name: "Customize gradient", exact: true }).click()
   await page.getByLabel("Color hue value", { exact: true }).fill("240")
@@ -561,8 +729,7 @@ test("complete presets lead into editable bands and undo without changing config
   await page.screenshot({ path: test.info().outputPath("presets.png"), fullPage: true })
   await panel(page, "Bands")
   await bandMode(page, "Fill Color every zone")
-  const table = page.getByRole("table", { name: "Band colors and positions" })
-  await expect(table.locator("tbody tr")).toHaveCount(5)
+  await expect(bandSwatches(page)).toHaveCount(5)
   await expect(page.getByRole("textbox", { name: "Next boundary after color 1", exact: true })).toHaveValue("-1.5")
   await expect(page.getByRole("button", { name: "Cancel preview", exact: true })).toHaveCount(0)
   await expect(camera).toHaveValue(cameraBefore)
@@ -575,17 +742,17 @@ test("complete presets lead into editable bands and undo without changing config
   })
   await accessible(page)
   await page.getByRole("button", { name: "Undo last band edit", exact: true }).click()
-  await expect(table.locator("tbody tr")).toHaveCount(initial)
+  await expect(bandSwatches(page)).toHaveCount(initial)
   await panel(page, "Presets")
   await applyPreset(page, "three-band")
   await panel(page, "Bands")
-  await expect(table.locator("tbody tr")).toHaveCount(3)
+  await expect(bandSwatches(page)).toHaveCount(3)
   await expect(page.getByRole("textbox", { name: "Band 1 position (stops)", exact: true })).toHaveValue("-2")
   await panel(page, "Presets")
   await applyPreset(page, "camera-ire")
   await panel(page, "Bands")
   await bandMode(page, "IRE Camera log level")
-  await expect(table.locator("tbody tr")).toHaveCount(7)
+  await expect(bandSwatches(page)).toHaveCount(7)
   await expect(camera).toHaveValue(cameraBefore)
 })
 
@@ -645,6 +812,8 @@ test("settings actions are reachable and preset feedback floats above navigation
   await applyPreset(page, "contrast-checker")
   const notification = page.locator('[data-slot="toast"]')
   await expect(notification).toContainText("Preset applied")
+  // Hover pauses the dismiss timer, so a slow accessibility scan cannot outlast the toast.
+  await notification.hover()
   expect(await content.evaluate((node) => node.scrollHeight)).toBe(height)
   await expect(content.getByText("Applied. Open Bands to adjust or undo.", { exact: true })).toHaveCount(0)
   await expect(notification).not.toHaveAttribute("data-starting-style")
@@ -672,7 +841,7 @@ test("phone destinations keep inline controls and direct access @checks", async 
   test.skip(page.viewportSize()!.width >= 960, "Phone navigation only")
   const navigation = page.getByRole("navigation", { name: "Mobile navigation" })
   await expect(navigation.getByRole("button")).toHaveCount(4)
-  await expect(page.locator(".workspace-stage")).toHaveCSS("position", "relative")
+  await expect(page.locator(".workspace-stage")).toHaveCSS("position", "sticky")
   for (const name of ["Presets", "Media", "Configure", "Setups", "Export"]) {
     await panel(page, name)
     await expect(page.getByRole("region", { name: "Exposure workspace", exact: true })).not.toBeVisible()
@@ -712,8 +881,15 @@ test("phone destinations keep inline controls and direct access @checks", async 
   await page.evaluate(() => window.scrollTo(0, 0))
   const initialY = (await graph.boundingBox())!.y
   await page.evaluate(() => window.scrollTo(0, 400))
-  const scrolled = await page.evaluate(() => window.scrollY)
-  expect((await graph.boundingBox())!.y).toBeCloseTo(initialY - scrolled, 0)
+  const header = (await page.locator(".workspace-header").boundingBox())!
+  const pinned = (await graph.boundingBox())!
+  expect(pinned.y, "the scale stays in view while editing").toBeCloseTo(header.y + header.height, 0)
+  expect(pinned.y).toBeLessThan(initialY)
+  // A focused field must not end up behind the pinned scale.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  await field.focus()
+  await field.evaluate((element) => element.scrollIntoView({ block: "nearest" }))
+  expect((await field.boundingBox())!.y).toBeGreaterThanOrEqual(pinned.y + pinned.height)
 })
 
 test("selected band, panels, session restore and keyboard remain usable @checks", async ({ page }) => {

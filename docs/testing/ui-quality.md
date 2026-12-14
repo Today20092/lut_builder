@@ -10,16 +10,42 @@ hover, drag, focus, a single state or console errors. Use it instead of writing 
 throwaway Playwright script. `pnpm ui:shots` remains the completion check, and its
 full-page captures are intended.
 
-## Fast review
+## Verification commands
 
-From `frontend/`, with `pnpm dev` running (install Chromium once with
-`pnpm exec playwright install chromium`):
+From `frontend/`, install locked dependencies with `pnpm install --frozen-lockfile`
+and Chromium with `pnpm exec playwright install chromium` before the first run.
+
+- During edits, run `pnpm verify:fast`. It formats in check mode and lints changed
+  files against HEAD (including untracked files), falling back to full checks
+  when there are no matching files. It runs incremental TypeScript, strict and
+  UI types, changed unit test files (all if none changed), and screenshots with
+  axe and overflow checks for Presets and Edit at 390 light and 1280 dark.
+  Playwright samples the inspector, settings and reference photos on those two
+  projects. To replace that sample with affected test titles, use
+  `pnpm verify:fast "palette|disclosures"`. A filter matching nothing fails.
+- Before handing off UI changes, run `pnpm verify:full`. This runs
+  `scripts/check.sh --full` (including Python checks, frontend formatting,
+  lint, types, unit tests and the normal bundled build), UI types, Pages browser acceptance,
+  all screenshots and the entire Playwright matrix. Review the changed screens
+  in `test-results/shots/`. Fast captures live in `test-results/quick-shots/`.
+  The two build modes have different base paths and must stay separate.
+
+Fast mode runs up to three stages concurrently. Full mode runs two, with at most
+three screenshot contexts and three Playwright workers. Failures leave the command red while independent
+checks finish. Each stage reports elapsed seconds and remaining work.
+`test-results/verify-fast.json` and `test-results/verify-full.json` record progress
+and the last summary. Run one verification command per checkout at a time.
+Use `UI_PORT` for a different Playwright server port if 4187 is busy.
+
+## Standalone screenshot review
+
+From `frontend/`, the screenshot command starts and closes its own server:
 
 ```sh
 pnpm ui:shots
 ```
 
-This takes about 30 seconds. It screenshots every screen at 320, 390, 768 and
+It screenshots every screen at 320, 390, 768 and
 1280px in both themes into `frontend/test-results/shots/`, runs axe and an overflow
 check on each, and exercises radio selection and the enlarged-preview dialog. Set
 `UI_URL` for another server and `UI_WIDTHS` for other widths.
@@ -36,8 +62,8 @@ fixed navigation mid-page; that is a capture artifact.
 ## Deeper behaviour tests
 
 The Playwright suite in `frontend/tests/ui/` covers geometry, enlarged text, focus,
-recovery and accessibility in more states. It is optional and slower. Review the
-`ui:shots` images first: starting this suite empties `test-results/`, including `shots/`.
+recovery and accessibility in more states. It cleans only its own
+`test-results/playwright/` directory, so screenshot review can run alongside it.
 
 ```sh
 pnpm typecheck:ui

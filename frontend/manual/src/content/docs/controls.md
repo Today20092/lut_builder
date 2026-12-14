@@ -68,20 +68,20 @@ Older setups can retain target-display IRE. Check the **Legacy setup** label bef
 | Control | How to use it |
 | --- | --- |
 | Exposure diagram | Shows band geometry and palette colors. It is not a measurement of uploaded footage or a test of the exported cube. |
-| Current exposure bands | Shows applied bands or the active palette draft. The desktop preview stays beside editing; the phone preview scrolls with its task. It does not measure uploaded footage. |
+| Numbered bands | Select the band to edit. The same numbers mark the bands on the scale, which stays in view while you edit. An active palette draft appears beside or in place of the scale. |
 | Band center / colored area | Select a band; drag to move its center. Double-click a band or zone to open its color picker. |
 | Band edges | Drag an edge to change width. Numeric fields are the alternative to dragging. |
 | Fill dividers | Move a boundary between neighboring colors. At the boundary, the higher zone wins. The final zone fills the rest. |
 | Add band | Adds a band or color zone. Fill retains at least two colors. |
 | Undo last band edit | Restores the last band edit and selection, including a drag as one edit. Unrelated configuration changes are preserved. No redo or long history. |
 | Presets → Standard / Detailed → Use | Replaces the arrangement and colors. Each named option has an exposure preview. Undo restores the previous arrangement. |
-| All band widths / All total widths | Sets every ordinary band's **total** width. “Mixed” means the individual widths differ. |
+| All band widths | Sets every ordinary band's **total** width. “Mixed” means the individual widths differ. |
 | Movement increment | Sets the 1, ½, or ¼ stop step for dragging band centers or Fill dividers and for arrow keys. Changing it does not move existing bands. Typed values stay exact, width handles use finer steps, and IRE editing uses its own increment. |
 | Graph view → Visible range | Enter 1–20 for the ± Stops diagram viewport, not the LUT. Values outside it remain editable in numeric fields. |
 | Color | Opens the individual band's color picker. |
-| Position / Boundary to next color | Sets the band center or Fill boundary. |
-| Total width | Full span, not ± width. Width 0.6 means ±0.3. Fill has coverage labels instead. |
-| Remove / Confirm remove | Removes the row after confirmation. Graph Delete removes directly; undo can restore it. |
+| Position / Next boundary | Sets the band center or Fill boundary. |
+| Width | Full span, not ± width. Width 0.6 means ±0.3. Fill has coverage labels instead. |
+| Remove band | Removes the selected band after confirmation, also when you press Delete on the graph. Undo can restore it. |
 
 Overlapping ordinary bands are applied from low to high position; the higher-position band wins. Equal positions retain their ordering. Recorded-signal warnings take priority over both bands and Fill zones.
 

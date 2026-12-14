@@ -336,7 +336,7 @@ export function PaletteEditor({
       }}
     >
       <h3 className="text-sm font-semibold">Recolor all bands</h3>
-      <p className="text-sm text-muted-foreground">Keep your colors, edit a band swatch above, or choose a method.</p>
+      <p className="text-sm text-muted-foreground">Keep your colors, edit one band in Bands, or choose a method.</p>
       <ToggleGroup
         className="w-full flex-wrap"
         variant="outline"

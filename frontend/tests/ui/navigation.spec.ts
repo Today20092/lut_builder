@@ -87,6 +87,18 @@ test("settings sections expose controls without nested disclosures @checks", asy
   await expect(settings.getByRole("textbox", { name: "Output filename template", exact: true })).toBeVisible()
 })
 
+test("header opens and saves setups, and starts a new LUT @checks", async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 960, "Phones reach these actions in Settings")
+  const actions = page.getByRole("group", { name: "Setup", exact: true })
+  await actions.getByRole("button", { name: "Open setup", exact: true }).click()
+  await expect(page.getByRole("combobox", { name: "Saved setup in this browser", exact: true })).toBeFocused()
+  await navigate(page, "Edit")
+  await actions.getByRole("button", { name: "Save setup", exact: true }).click()
+  await expect(page.getByRole("textbox", { name: "Preset name", exact: true })).toBeFocused()
+  await actions.getByRole("button", { name: "New LUT", exact: true }).click()
+  await expect(page.getByRole("button", { name: /Choose exposure preset/ })).toBeVisible()
+})
+
 test("export choices keep the sheet geometry stable @checks", async ({ page }) => {
   await navigate(page, "Presets")
   await page.getByRole("button", { name: "Use Three-band Exposure", exact: true }).click()
@@ -171,11 +183,11 @@ test("fill coverage aligns with its boundary field on phones @checks", async ({ 
   await page.getByRole("radio", { name: "Fill Color every zone", exact: true }).check()
   const boundary = page.getByRole("textbox", { name: "Next boundary after color 1", exact: true })
   await boundary.scrollIntoViewIfNeeded()
-  const coverage = page.locator('.band-table tbody tr[data-selected="true"] td').nth(2).locator("span").last()
+  const coverage = page.locator(".band-coverage")
   const field = (await boundary.boundingBox())!
   const value = (await coverage.boundingBox())!
-  expect(value.y + value.height / 2).toBeGreaterThanOrEqual(field.y)
-  expect(value.y + value.height / 2).toBeLessThanOrEqual(field.y + field.height)
+  expect(value.x).toBeCloseTo(field.x, 0)
+  expect(value.y).toBeGreaterThan(field.y + field.height)
   await expect(coverage).toHaveText("Until next boundary")
   await expect(coverage.locator("input, select, button")).toHaveCount(0)
   await page.screenshot({ path: `test-results/fill-fields-${test.info().project.name}.png` })
