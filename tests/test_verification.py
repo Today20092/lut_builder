@@ -233,3 +233,30 @@ def test_unknown_or_mismatched_interpretations_fail(change, match):
 def test_nonfinite_or_low_precision_arrays_fail(source):
     with pytest.raises(ValueError):
         verify_rgb(source, LutSetup("Sony S-Log3", "Rec.709"), INTERPRETATION)
+
+
+def test_verify_rgb_handles_non_ascii_imported_look_name():
+    import hashlib
+
+    identity = "LUT_3D_SIZE 2\n0 0 0\n1 0 0\n0 1 0\n1 1 0\n0 0 1\n1 0 1\n0 1 1\n1 1 1\n"
+    setup = LutSetup(
+        "Sony S-Log3",
+        "Rec.709",
+        cube_size=17,
+        ire_basis="camera",
+        bands=[{"stop": 0.0, "width": 0.5, "color": "#22c55e"}],
+        imported_lut={
+            "version": 1,
+            "name": "Índigo “Film”.cube",
+            "cube": identity,
+            "source_profile": "Sony S-Log3",
+            "output_gamut": "Rec.709",
+            "output_transfer": "sRGB",
+            "output_range": "full",
+            "sha256": hashlib.sha256(identity.encode("utf-8")).hexdigest(),
+        },
+    )
+    source = np.array([[[0.5, 0.5, 0.5]]], dtype=np.float32)
+    result = verify_rgb(source, setup, INTERPRETATION)
+    assert "Índigo “Film”.cube".encode("utf-8") in result.cube
+    assert result.look_display_rgb is not None

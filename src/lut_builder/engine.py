@@ -1,6 +1,6 @@
 # src/lut_builder/engine.py
 
-import tempfile
+import io
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
@@ -14,7 +14,24 @@ from .data import (
     hex_to_rgb,
 )
 from .imported_lut import overlay_in_output, parse_cube
-from .setup import LutSetup, map_exposure
+from .setup import LutSetup, map_exposure_indices
+
+
+def _format_cube(
+    title: str, comments: list[str], cube_size: int, table: np.ndarray
+) -> bytes:
+    """Serialize a float32 (R, G, B, 3) LUT table to Iridas .cube bytes (red fastest)."""
+    header_lines = [
+        f'TITLE "{title}"',
+        *(f"# {line}" for line in comments),
+        f"LUT_3D_SIZE {cube_size}",
+    ]
+    buffer = io.BytesIO()
+    buffer.write(("\n".join(header_lines) + "\n").encode("utf-8"))
+    # Iridas .cube orders rows with red varying fastest, green middle, blue slowest.
+    rows = np.ascontiguousarray(table.transpose(2, 1, 0, 3).reshape(-1, 3))
+    np.savetxt(buffer, rows, fmt="%.7f", delimiter=" ", newline="\n")
+    return buffer.getvalue()
 
 
 def serialize_lut(setup: LutSetup, *, diagnostics: bool = True) -> bytes:
@@ -27,11 +44,7 @@ def serialize_lut(setup: LutSetup, *, diagnostics: bool = True) -> bytes:
             low_signal_warning=False,
             high_signal_warning=False,
         )
-    with tempfile.TemporaryDirectory(prefix="lut-builder-") as directory:
-        output = generate_lut(
-            replace(setup, output_filename=str(Path(directory) / "export.cube"))
-        )
-        return output.read_bytes()
+    return _build_lut_bytes(setup)
 
 
 def _srgb_overlay_to_target(hex_code: str, target, target_space) -> np.ndarray:
@@ -48,6 +61,12 @@ def _srgb_overlay_to_target(hex_code: str, target, target_space) -> np.ndarray:
 
 
 def generate_lut(setup: LutSetup) -> Path:
+    output_path = Path(setup.output_filename)
+    output_path.write_bytes(_build_lut_bytes(setup))
+    return output_path
+
+
+def _build_lut_bytes(setup: LutSetup) -> bytes:
     profile_name = setup.profile_name
     target_name = setup.target_name
     cube_size = setup.cube_size
@@ -58,18 +77,18 @@ def generate_lut(setup: LutSetup) -> Path:
     high_signal_warning = setup.high_signal_warning
     high_signal_hex = setup.high_signal_hex
     monochrome = setup.monochrome
-    output_filename = setup.output_filename
     legal_range = setup.legal_range
     fill_mode = setup.fill_mode
     profile = PROFILE_CATALOG.source(profile_name)
     target = PROFILE_CATALOG.target(target_name)
 
     # ------------------------------------------------------------------
-    # 1. Initialize LUT
+    # 1. Initialize 3D lattice axes (R, G, B) in [0, 1]
     # ------------------------------------------------------------------
-    lut = colour.LUT3D(size=cube_size)
-    lut.name = f"{profile_name} to {target_name} Custom Assist"
-    samples = lut.table.reshape(-1, 3)
+    title = f"{profile_name} to {target_name} Custom Assist"
+    axis = np.linspace(0.0, 1.0, cube_size, dtype=np.float64)
+    grid_r, grid_g, grid_b = np.meshgrid(axis, axis, axis, indexing="ij")
+    samples = np.stack((grid_r, grid_g, grid_b), axis=-1).reshape(-1, 3)
 
     # ------------------------------------------------------------------
     # 2. Colour spaces
@@ -79,11 +98,17 @@ def generate_lut(setup: LutSetup) -> Path:
 
     # ------------------------------------------------------------------
     # 3. Log -> scene-linear
-    # The library guarantees that whatever the camera's log encoding maps
-    # to middle grey will decode to exactly MIDDLE_GREY (0.18) in
-    # scene-linear space — no per-camera config is needed for this.
+    # Decode the 1D lattice axis once (at most 65 values) and broadcast
+    # across the 3D grid; mathematically identical to decoding all N^3*3
+    # coordinates while avoiding redundant transcendental evaluations.
     # ------------------------------------------------------------------
-    linear_data = colour.models.log_decoding(samples, function=profile.log)
+    linear_axis = np.asarray(
+        colour.models.log_decoding(axis, function=profile.log), dtype=np.float64
+    )
+    lin_r, lin_g, lin_b = np.meshgrid(
+        linear_axis, linear_axis, linear_axis, indexing="ij"
+    )
+    linear_data = np.stack((lin_r, lin_g, lin_b), axis=-1).reshape(-1, 3)
 
     # ------------------------------------------------------------------
     # 4. Scene luminance -> stops
@@ -91,58 +116,51 @@ def generate_lut(setup: LutSetup) -> Path:
     # Convert scene-linear RGB to CIE XYZ using the *source* colourspace's
     # own primary matrix, then extract Y (the luminance channel).
     #
-    # This is correct because the linear data is still in the camera's
-    # native wide gamut.  Applying Rec.709 luma weights (0.2126, 0.7152,
-    # 0.0722) directly would be wrong — those coefficients only describe
-    # Rec.709 primaries, not S-Gamut3.Cine / V-Gamut / etc.
+    # Do not apply Rec.709 luma weights (0.2126, 0.7152, 0.0722) to wide
+    # camera gamuts (S-Gamut3.Cine, V-Gamut, etc.) — those coefficients
+    # only describe Rec.709 primaries.
     #
     # CIE Y is gamut-independent: the same physical light produces the
     # same Y regardless of which RGB encoding carries it.
     # ------------------------------------------------------------------
-    # The second row of the RGB-to-XYZ matrix contains the Y (luminance)
-    # coefficients for this colourspace's primaries.  A direct dot product
-    # is simpler and avoids colour.RGB_to_XYZ API version differences.
-    Y = np.dot(linear_data, src_cs.matrix_RGB_to_XYZ[1, :])
-    stops = np.log2(np.maximum(Y, 1e-6) / MIDDLE_GREY)
+    src_y_weights = src_cs.matrix_RGB_to_XYZ[1, :]
+    if band_mode != "ire":
+        Y = np.dot(linear_data, src_y_weights)
+        stops = np.log2(np.maximum(Y, 1e-6) / MIDDLE_GREY)
 
     # ------------------------------------------------------------------
-    # 5. Gamut transform (wide camera gamut -> target display gamut)
-    #    Done in linear light before applying any transfer function.
+    # 5-6. Base image transform (gamut -> optional monochrome -> transfer)
+    #      Skipped when an imported look supplies the base output, or when
+    #      fill_mode covers every node and target-encoded IRE is not needed.
     # ------------------------------------------------------------------
-    rgb_linear_tgt = colour.RGB_to_RGB(linear_data, src_cs, tgt_cs)
+    needs_target_ire = band_mode == "ire" and setup.ire_basis != "camera"
+    all_nodes_overlaid = fill_mode and bool(bands) and not needs_target_ire
 
-    # ------------------------------------------------------------------
-    # 5b. Optional monochrome base image
-    #
-    # Standard false color monitors desaturate the underlying image so
-    # the colored bands pop against a neutral background.
-    #
-    # We derive CIE Y from the *target*-gamut linear data and set
-    # R = G = B = Y.  For any properly normalised colourspace the second
-    # row of matrix_RGB_to_XYZ sums to 1.0, so [Y, Y, Y] reproduces
-    # the correct luminance and maps to a perfectly neutral grey.
-    # ------------------------------------------------------------------
-    if monochrome and not fill_mode:
-        Y_tgt = np.dot(rgb_linear_tgt, tgt_cs.matrix_RGB_to_XYZ[1, :])
-        rgb_linear_tgt = np.column_stack([Y_tgt, Y_tgt, Y_tgt])
-
-    # ------------------------------------------------------------------
-    # 6. Apply display transfer function
-    # Rec.709 and Rec.2020 use an OETF (optical-to-electrical), not a
-    # log encoding. Using log_encoding() here was the original bug —
-    # it would silently apply the wrong curve and shift all values.
-    # ------------------------------------------------------------------
-    encoding = target.encoding
-    if encoding == "oetf":
-        final_data = colour.models.oetf(rgb_linear_tgt, function=target.transfer)
-    else:
-        final_data = colour.models.log_encoding(
-            rgb_linear_tgt, function=target.transfer
-        )
     if setup.imported_lut is not None:
         final_data = parse_cube(setup.imported_lut["cube"]).apply(
             samples, interpolator=colour.algebra.table_interpolation_tetrahedral
         )
+    elif all_nodes_overlaid:
+        final_data = np.empty((samples.shape[0], 3), dtype=np.float64)
+    else:
+        # Gamut transform (wide camera gamut -> target display gamut)
+        # Done in linear light before applying any transfer function.
+        rgb_linear_tgt = colour.RGB_to_RGB(linear_data, src_cs, tgt_cs)
+
+        # Optional monochrome base image: derive CIE Y from target-gamut linear
+        # data and set R = G = B = Y for a neutral grey background.
+        if monochrome and not fill_mode:
+            Y_tgt = np.dot(rgb_linear_tgt, tgt_cs.matrix_RGB_to_XYZ[1, :])
+            rgb_linear_tgt = np.column_stack([Y_tgt, Y_tgt, Y_tgt])
+
+        # Apply display transfer function: Rec.709 and Rec.2020 use an OETF,
+        # not log_encoding() (which would apply the wrong curve and shift values).
+        if target.encoding == "oetf":
+            final_data = colour.models.oetf(rgb_linear_tgt, function=target.transfer)
+        else:
+            final_data = colour.models.log_encoding(
+                rgb_linear_tgt, function=target.transfer
+            )
 
     # ------------------------------------------------------------------
     # 6b. Compute IRE values (only when band_mode == "ire")
@@ -153,17 +171,13 @@ def generate_lut(setup: LutSetup) -> Path:
     if band_mode == "ire":
         tgt_luma_weights = tgt_cs.matrix_RGB_to_XYZ[1, :]
         ire = (
-            np.dot(samples, src_cs.matrix_RGB_to_XYZ[1, :])
+            np.dot(samples, src_y_weights)
             if setup.ire_basis == "camera"
             else np.dot(final_data, tgt_luma_weights)
         ) * 100.0
 
     # ------------------------------------------------------------------
     # 7. Apply false color bands (in order — last wins on overlap)
-    #
-    # In "stops" mode, bands are centered on a stop value relative to
-    # 18% middle grey.  In "ire" mode, bands target a specific
-    # encoded signal level (0–100), on the chosen camera or legacy target basis.
     # ------------------------------------------------------------------
     band_values = ire if band_mode == "ire" else stops
 
@@ -192,27 +206,29 @@ def generate_lut(setup: LutSetup) -> Path:
         channel_max = np.max(samples, axis=1)
         high_mask = channel_max >= (signal_ceiling - warning_tolerance)
 
-    overlay_colors = map_exposure(
+    overlay_idx, palette = map_exposure_indices(
         band_values,
         setup,
         low_signal_mask=low_mask,
         high_signal_mask=high_mask,
     )
-    for color in dict.fromkeys(
-        [band["color"] for band in bands] + [low_signal_hex, high_signal_hex]
-    ):
-        if color:
-            final_data[overlay_colors == color] = (
+    if palette:
+        palette_rgb = np.array(
+            [
                 overlay_in_output(color, setup.imported_lut)
                 if setup.imported_lut is not None
                 else _srgb_overlay_to_target(color, target, tgt_cs)
-            )
+                for color in palette
+            ],
+            dtype=np.float64,
+        )
+        overlay_mask = overlay_idx >= 0
+        final_data[overlay_mask] = palette_rgb[overlay_idx[overlay_mask]]
 
     # ------------------------------------------------------------------
     # 9. Build comment header
-    # colour.LUT3D.comments is a list of strings written as '# ...' lines
-    # at the top of the .cube file — readable in any text editor and
-    # visible in Resolve's LUT browser tooltip.
+    # Written as '# ...' lines at the top of the .cube file by _format_cube —
+    # readable in any text editor and visible in Resolve's LUT browser tooltip.
     # ------------------------------------------------------------------
     comments = [
         f"Generated   : {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
@@ -303,8 +319,6 @@ def generate_lut(setup: LutSetup) -> Path:
                 "Finite grid: markers have positive half-width; interpolated edges are not exact thresholds",
             ]
         )
-    lut.comments = comments
-
     # ------------------------------------------------------------------
     # 10. Optional legal/video range scaling
     #
@@ -324,14 +338,11 @@ def generate_lut(setup: LutSetup) -> Path:
         final_data = final_data * (legal_high - legal_low) + legal_low
 
     # ------------------------------------------------------------------
-    # 11. Write .cube file
+    # 11. Serialize .cube bytes
     # ------------------------------------------------------------------
-    lut.table = (
+    table = (
         (final_data if setup.imported_lut is not None else np.clip(final_data, 0, 1))
         .reshape(cube_size, cube_size, cube_size, 3)
         .astype(np.float32)
     )
-
-    output_path = Path(output_filename)
-    colour.write_LUT(lut, str(output_path))
-    return output_path
+    return _format_cube(title, comments, cube_size, table)

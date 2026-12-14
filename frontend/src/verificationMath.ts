@@ -180,21 +180,40 @@ export function parseCube(text: string) {
   return { size, table: new Float64Array(rows) }
 }
 
+function linearToSrgb(value: number) {
+  const clamped = value < 0 ? 0 : value > 1 ? 1 : value
+  return clamped <= 0.0031308 ? 12.92 * clamped : 1.055 * clamped ** (1 / 2.4) - 0.055
+}
+
 export function displayRgb(rgb: ArrayLike<number>, setup: Pick<Setup, "target" | "legal_range" | "imported_lut">): RGB {
-  let linear = [0, 1, 2].map((c) => {
-    const signal = setup.legal_range ? (rgb[c] - 64 / 1023) / (876 / 1023) : rgb[c]
-    return setup.imported_lut ? decodeOutput(signal, setup.imported_lut.output_transfer) : Math.max(0, signal) ** 2.4
-  })
+  let s0 = rgb[0] ?? 0
+  let s1 = rgb[1] ?? 0
+  let s2 = rgb[2] ?? 0
+  if (setup.legal_range) {
+    s0 = (s0 - 64 / 1023) / (876 / 1023)
+    s1 = (s1 - 64 / 1023) / (876 / 1023)
+    s2 = (s2 - 64 / 1023) / (876 / 1023)
+  }
+  let r: number
+  let g: number
+  let b: number
+  if (setup.imported_lut) {
+    const transfer = setup.imported_lut.output_transfer
+    r = decodeOutput(s0, transfer)
+    g = decodeOutput(s1, transfer)
+    b = decodeOutput(s2, transfer)
+  } else {
+    r = (s0 < 0 ? 0 : s0 > 1 ? 1 : s0) ** 2.4
+    g = (s1 < 0 ? 0 : s1 > 1 ? 1 : s1) ** 2.4
+    b = (s2 < 0 ? 0 : s2 > 1 ? 1 : s2) ** 2.4
+  }
   if (setup.target === "Rec.2020") {
-    const [r, g, b] = linear
-    linear = [
-      1.6604910021084345 * r - 0.5876411387885495 * g - 0.07284986331988483 * b,
-      -0.12455047452159074 * r + 1.13289989712596 * g - 0.00834942260436948 * b,
-      -0.01815076335490522 * r - 0.10057889800800739 * g + 1.1187296613629125 * b,
-    ]
+    const lr = r
+    const lg = g
+    const lb = b
+    r = 1.6604910021084345 * lr - 0.5876411387885495 * lg - 0.07284986331988483 * lb
+    g = -0.12455047452159074 * lr + 1.13289989712596 * lg - 0.00834942260436948 * lb
+    b = -0.01815076335490522 * lr - 0.10057889800800739 * lg + 1.1187296613629125 * lb
   } else if (setup.target !== "Rec.709") throw new Error("Only Rec.709 and SDR Rec.2020 viewing are supported.")
-  return linear.map((value) => {
-    value = Math.max(0, Math.min(1, value))
-    return value <= 0.0031308 ? 12.92 * value : 1.055 * value ** (1 / 2.4) - 0.055
-  }) as RGB
+  return [linearToSrgb(r), linearToSrgb(g), linearToSrgb(b)]
 }

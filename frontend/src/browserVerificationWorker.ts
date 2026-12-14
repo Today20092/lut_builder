@@ -72,26 +72,34 @@ async function run(job: VerificationJob) {
     const rgba = new Uint8ClampedArray(source.width * source.height * 4)
     const lookRgba = look ? new Uint8ClampedArray(rgba.length) : undefined
     let clamped = 0
+    const sample: [number, number, number] = [0, 0, 0]
     for (let i = 0; i < source.rgb.length; i += 3) {
-      const input = source.rgb.subarray(i, i + 3)
-      for (const sample of input) {
-        if (!Number.isFinite(sample)) throw new Error("Non-finite source samples.")
-        if (sample < 0 || sample > 1) clamped++
-      }
-      const result = applyCube(input, parsed)
-      output.set(result, i)
+      const s0 = source.rgb[i] as number
+      const s1 = source.rgb[i + 1] as number
+      const s2 = source.rgb[i + 2] as number
+      if (!Number.isFinite(s0) || !Number.isFinite(s1) || !Number.isFinite(s2))
+        throw new Error("Non-finite source samples.")
+      if (s0 < 0 || s0 > 1) clamped++
+      if (s1 < 0 || s1 > 1) clamped++
+      if (s2 < 0 || s2 > 1) clamped++
+      sample[0] = s0
+      sample[1] = s1
+      sample[2] = s2
+      const result = applyCube(sample, parsed)
+      output[i] = result[0]
+      output[i + 1] = result[1]
+      output[i + 2] = result[2]
       const display = displayRgb(result, setup)
       const pixel = (i / 3) * 4
-      rgba.set(
-        display.map((value) => Math.round(value * 255)),
-        pixel,
-      )
+      rgba[pixel] = Math.round(display[0] * 255)
+      rgba[pixel + 1] = Math.round(display[1] * 255)
+      rgba[pixel + 2] = Math.round(display[2] * 255)
       rgba[pixel + 3] = 255
       if (look && lookRgba) {
-        lookRgba.set(
-          displayRgb(applyCube(input, look), setup).map((v) => Math.round(v * 255)),
-          pixel,
-        )
+        const lookDisplay = displayRgb(applyCube(sample, look), setup)
+        lookRgba[pixel] = Math.round(lookDisplay[0] * 255)
+        lookRgba[pixel + 1] = Math.round(lookDisplay[1] * 255)
+        lookRgba[pixel + 2] = Math.round(lookDisplay[2] * 255)
         lookRgba[pixel + 3] = 255
       }
     }

@@ -90,6 +90,20 @@ test("cube filenames discard directories and unsafe characters", () => {
   assert.equal(cubeFilename("../../"), "lut.cube")
 })
 
+test("camera-IRE edges on a grey node are inclusive and fill boundaries belong to the upper zone", async () => {
+  for (const profile of Object.keys(sourceLumaWeights)) {
+    const current = { ...setup, profile, cube_size: 33, band_mode: "ire", ire_basis: "camera" }
+    const grey50 = async (options) => row(cubeRows(await generateCube({ ...current, ...options })), 33, 16, 16, 16)
+    for (const stop of [40, 60])
+      assert.equal(await grey50({ bands: [{ stop, width: 10, color: "#ff0000" }] }), "1.0000000 0.0000000 0.0000000")
+    const bands = [
+      { stop: 50, width: 0, color: "#0000ff" },
+      { stop: 100, width: 0, color: "#ff0000" },
+    ]
+    assert.equal(await grey50({ fill_mode: true, bands }), "1.0000000 0.0000000 0.0000000")
+  }
+})
+
 test("all supported profiles and output gamuts match Python reference nodes", async () => {
   for (const [profileTarget, expected] of Object.entries(pythonReference.cases)) {
     const [profile, target] = profileTarget.split("|")

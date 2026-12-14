@@ -5,17 +5,16 @@ import io
 import json
 import struct
 import subprocess
-import tempfile
 import zlib
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from pathlib import Path
 
 import colour
 import numpy as np
 
 from .data import PROFILE_CATALOG
 from .engine import serialize_lut
+from .imported_lut import parse_cube
 from .setup import LutSetup
 
 MAX_PIXELS = 4_194_304
@@ -278,16 +277,12 @@ def verify_rgb(
     check_cancelled()
     cube = serialize_lut(setup)
     check_cancelled()
-    with tempfile.TemporaryDirectory(prefix="lut-check-") as directory:
-        path = Path(directory) / "checked.cube"
-        path.write_bytes(cube)
-        lut = colour.read_LUT(str(path))
-        look_lut = None
-        if setup.imported_lut is not None:
-            look_cube = serialize_lut(setup, diagnostics=False)
-            check_cancelled()
-            path.write_bytes(look_cube)
-            look_lut = colour.read_LUT(str(path))
+    lut = parse_cube(cube.decode("utf-8"))
+    look_lut = None
+    if setup.imported_lut is not None:
+        look_cube = serialize_lut(setup, diagnostics=False)
+        check_cancelled()
+        look_lut = parse_cube(look_cube.decode("utf-8"))
     if not isinstance(lut, colour.LUT3D) or not np.array_equal(
         lut.domain, [[0, 0, 0], [1, 1, 1]]
     ):

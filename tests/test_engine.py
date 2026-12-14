@@ -131,3 +131,25 @@ def test_neutral_ramp_band_edges_and_half_grid_clipping(
         assert np.all(interpolated <= corners.max(axis=0) + 1e-6)
         assert not np.allclose(interpolated, diagonal[edge], atol=1e-6)
         assert not np.allclose(interpolated, diagonal[edge + 1], atol=1e-6)
+
+
+@pytest.mark.parametrize("profile_name", PROFILE_CATALOG.source_names())
+def test_grey_nodes_on_band_edges_are_painted(tmp_path, profile_name):
+    def grey_50(**options):
+        setup = LutSetup(
+            profile_name,
+            "Rec.709",
+            band_mode="ire",
+            ire_basis="camera",
+            output_filename=str(tmp_path / "edge.cube"),
+            **options,
+        )
+        lut = colour.read_LUT(str(generate_lut(setup)))
+        assert isinstance(lut, colour.LUT3D)
+        return lut.table[16, 16, 16].tolist()
+
+    for center in (40, 60):
+        band = {"stop": center, "width": 10, "color": "#ff0000"}
+        assert grey_50(bands=[band]) == [1, 0, 0]
+    zones = [{"stop": 50, "color": "#0000ff"}, {"stop": 100, "color": "#ff0000"}]
+    assert grey_50(bands=zones, fill_mode=True) == [1, 0, 0]

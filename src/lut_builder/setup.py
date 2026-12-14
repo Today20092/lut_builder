@@ -10,6 +10,9 @@ from .imported_lut import validate_imported_lut
 
 CUBE_SIZES = {17, 33, 65}
 HEX_COLOR = re.compile(r"#[0-9a-fA-F]{6}$")
+# Slack, in IRE or stops, so a grid node on a band edge counts as on it despite float
+# rounding. Far below the spacing of grid nodes; same as frontend/src/lutEngine.ts.
+EDGE_TOLERANCE = 1e-7
 
 
 @dataclass
@@ -154,6 +157,50 @@ class LutSetup:
         }
 
 
+def map_exposure_indices(
+    values: np.ndarray,
+    setup: LutSetup,
+    *,
+    low_signal_mask: np.ndarray | None = None,
+    high_signal_mask: np.ndarray | None = None,
+    width_buffer: float = 0.0,
+) -> tuple[np.ndarray, list[str]]:
+    """Map each exposure value and warning to a palette index (-1 = none)."""
+    values = np.asarray(values)
+    palette: list[str] = []
+    color_to_index: dict[str, int] = {}
+
+    def index_of(hex_color: str) -> int:
+        idx = color_to_index.get(hex_color)
+        if idx is None:
+            idx = len(palette)
+            color_to_index[hex_color] = idx
+            palette.append(hex_color)
+        return idx
+
+    indices = np.full(values.shape, -1, dtype=np.int16)
+
+    if setup.fill_mode and setup.bands:
+        bands = sorted(setup.bands, key=lambda band: band["stop"])
+        boundaries = np.array([band["stop"] for band in bands[:-1]])
+        band_indices = np.array(
+            [index_of(band["color"]) for band in bands], dtype=np.int16
+        )
+        zones = np.searchsorted(boundaries - EDGE_TOLERANCE, values, side="right")
+        indices[:] = band_indices[zones]
+    else:
+        for band in setup.bands:
+            width = band["width"] + width_buffer + EDGE_TOLERANCE
+            mask = (values >= band["stop"] - width) & (values <= band["stop"] + width)
+            indices[mask] = index_of(band["color"])
+
+    if setup.low_signal_warning and low_signal_mask is not None:
+        indices[np.asarray(low_signal_mask)] = index_of(setup.low_signal_hex)
+    if setup.high_signal_warning and high_signal_mask is not None:
+        indices[np.asarray(high_signal_mask)] = index_of(setup.high_signal_hex)
+    return indices, palette
+
+
 def map_exposure(
     values: np.ndarray,
     setup: LutSetup,
@@ -163,25 +210,16 @@ def map_exposure(
     width_buffer: float = 0.0,
 ) -> np.ndarray:
     """Return the configured overlay color for each exposure value."""
-    values = np.asarray(values)
-    colors = np.full(values.shape, None, dtype=object)
-
-    if setup.fill_mode and setup.bands:
-        bands = sorted(setup.bands, key=lambda band: band["stop"])
-        boundaries = np.array([band["stop"] for band in bands[:-1]])
-        zones = np.searchsorted(boundaries, values, side="right")
-        for index, band in enumerate(bands):
-            colors[zones == index] = band["color"]
-    else:
-        for band in setup.bands:
-            width = band["width"] + width_buffer
-            mask = (values >= band["stop"] - width) & (values <= band["stop"] + width)
-            colors[mask] = band["color"]
-
-    if setup.low_signal_warning and low_signal_mask is not None:
-        colors[np.asarray(low_signal_mask)] = setup.low_signal_hex
-    if setup.high_signal_warning and high_signal_mask is not None:
-        colors[np.asarray(high_signal_mask)] = setup.high_signal_hex
+    indices, palette = map_exposure_indices(
+        values,
+        setup,
+        low_signal_mask=low_signal_mask,
+        high_signal_mask=high_signal_mask,
+        width_buffer=width_buffer,
+    )
+    colors = np.full(indices.shape, None, dtype=object)
+    for index, hex_color in enumerate(palette):
+        colors[indices == index] = hex_color
     return colors
 
 
