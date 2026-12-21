@@ -7,8 +7,24 @@ import { Separator } from "@/components/ui/separator"
 
 /** True until a band, the mode or the base image is changed after choosing the preset. */
 function sameExposure(a: Setup, b: Setup) {
-  const exposure = ({ band_mode, fill_mode, monochrome, bands }: Setup) =>
-    JSON.stringify([band_mode, fill_mode, monochrome, bands.map(({ stop, width, color }) => [stop, width, color])])
+  const exposure = ({
+    band_mode,
+    fill_mode,
+    monochrome,
+    bands,
+    low_signal_warning,
+    high_signal_warning,
+    low_signal_hex,
+    high_signal_hex,
+  }: Setup) =>
+    JSON.stringify([
+      band_mode,
+      fill_mode,
+      monochrome,
+      low_signal_warning && low_signal_hex,
+      high_signal_warning && high_signal_hex,
+      bands.map(({ stop, width, color }) => [stop, width, color]),
+    ])
   return exposure(a) === exposure(b)
 }
 

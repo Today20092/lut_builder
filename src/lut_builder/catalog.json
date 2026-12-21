@@ -1,0 +1,164 @@
+{
+  "contrast-checker": {
+    "label": "Contrast Checker",
+    "bands": [
+      {
+        "stop": -1.5,
+        "width": 0,
+        "color": "#142f4b"
+      },
+      {
+        "stop": -0.5,
+        "width": 0,
+        "color": "#285f78"
+      },
+      {
+        "stop": 0.5,
+        "width": 0,
+        "color": "#868686"
+      },
+      {
+        "stop": 1.5,
+        "width": 0,
+        "color": "#cfb384"
+      },
+      {
+        "stop": 2.5,
+        "width": 0,
+        "color": "#f2ebd1"
+      }
+    ],
+    "fill_mode": true,
+    "low_signal_warning": false,
+    "high_signal_warning": false,
+    "low_signal_hex": "#5b21b6",
+    "high_signal_hex": "#ff0000"
+  },
+  "detailed-fill": {
+    "label": "Detailed Fill",
+    "bands": [
+      {
+        "stop": -3,
+        "width": 0,
+        "color": "#5d0ec0"
+      },
+      {
+        "stop": -2,
+        "width": 0,
+        "color": "#155dfc"
+      },
+      {
+        "stop": -1,
+        "width": 0,
+        "color": "#2abbf8"
+      },
+      {
+        "stop": -0.3,
+        "width": 0,
+        "color": "#16d2bd"
+      },
+      {
+        "stop": 0.3,
+        "width": 0,
+        "color": "#14c65c"
+      },
+      {
+        "stop": 1,
+        "width": 0,
+        "color": "#9fe423"
+      },
+      {
+        "stop": 2,
+        "width": 0,
+        "color": "#f4ca34"
+      },
+      {
+        "stop": 3,
+        "width": 0,
+        "color": "#fb7106"
+      },
+      {
+        "stop": 4,
+        "width": 0,
+        "color": "#de2022"
+      }
+    ],
+    "fill_mode": true,
+    "low_signal_warning": false,
+    "high_signal_warning": false,
+    "low_signal_hex": "#5b21b6",
+    "high_signal_hex": "#ff0000"
+  },
+  "highlight-only": {
+    "label": "Highlight only",
+    "bands": [],
+    "fill_mode": false,
+    "low_signal_warning": false,
+    "high_signal_warning": true,
+    "low_signal_hex": "#5b21b6",
+    "high_signal_hex": "#ff0000"
+  },
+  "shadow-only": {
+    "label": "Shadow only",
+    "bands": [],
+    "fill_mode": false,
+    "low_signal_warning": true,
+    "high_signal_warning": false,
+    "low_signal_hex": "#5b21b6",
+    "high_signal_hex": "#ff0000"
+  },
+  "dual": {
+    "label": "Dual warnings",
+    "bands": [],
+    "fill_mode": false,
+    "low_signal_warning": true,
+    "high_signal_warning": true,
+    "low_signal_hex": "#5b21b6",
+    "high_signal_hex": "#ff0000"
+  },
+  "skin-guide": {
+    "label": "Skin exposure guide",
+    "bands": [
+      {
+        "stop": 0.5,
+        "width": 0.5,
+        "color": "#f9a8d4"
+      },
+      {
+        "stop": 1.5,
+        "width": 0.5,
+        "color": "#f472b6"
+      }
+    ],
+    "fill_mode": false,
+    "low_signal_warning": false,
+    "high_signal_warning": false,
+    "low_signal_hex": "#5b21b6",
+    "high_signal_hex": "#ff0000"
+  },
+  "progressive-highlights": {
+    "label": "Progressive highlights",
+    "bands": [
+      {
+        "stop": 3.5,
+        "width": 0.5,
+        "color": "#ffff00"
+      },
+      {
+        "stop": 4.5,
+        "width": 0.5,
+        "color": "#ff8000"
+      },
+      {
+        "stop": 12.5,
+        "width": 7.5,
+        "color": "#ff0000"
+      }
+    ],
+    "fill_mode": false,
+    "low_signal_warning": false,
+    "high_signal_warning": true,
+    "low_signal_hex": "#5b21b6",
+    "high_signal_hex": "#ff0000"
+  }
+}

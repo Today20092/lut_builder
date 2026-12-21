@@ -21,6 +21,7 @@ from rich.prompt import Confirm, Prompt
 from rich.table import Table
 from rich.text import Text
 
+from . import automation, packs
 from .colors import TAILWIND_COLORS
 from .data import PROFILE_CATALOG, oklch_to_hex
 from .engine import generate_lut
@@ -32,7 +33,11 @@ from .presets import (
 )
 from .setup import LutSetup, exposure_preview
 
-app = typer.Typer(help="Interactive diagnostic scene-exposure LUT generator")
+app = typer.Typer(
+    cls=automation.AutomationGroup, help="Diagnostic scene-exposure LUT generator"
+)
+automation.register(app)
+packs.register(app)
 console = Console()
 
 SHADES = ["50", "100", "200", "300", "400", "500", "600", "700", "800", "900", "950"]

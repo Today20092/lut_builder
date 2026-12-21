@@ -1,3 +1,4 @@
+import catalog from "../../src/lut_builder/catalog.json" with { type: "json" }
 import { Gauge, PaintBucket, Sun, type LucideIcon } from "lucide-react"
 import type { BandPreset, ExposurePreset } from "./editor"
 
@@ -13,6 +14,46 @@ export const exposurePresetGroups: {
     starter?: boolean
   }[]
 }[] = [
+  {
+    mode: "Hybrid monitoring",
+    summary:
+      "Keep your look outside marked ranges. A cube grid can blend or miss narrow bands. Recorded limits depend on the camera and EI and do not prove sensor clipping.",
+    icon: Sun,
+    presets: [
+      {
+        id: "highlight-only",
+        name: catalog["highlight-only"].label,
+        detail: "Red when any channel reaches the encoded ceiling.",
+        starter: true,
+      },
+      {
+        id: "shadow-only",
+        name: catalog["shadow-only"].label,
+        detail: "Purple when any channel reaches the encoded floor.",
+        starter: true,
+      },
+      {
+        id: "dual",
+        name: catalog.dual.label,
+        detail: "Purple at the floor and red at the ceiling. Red takes priority.",
+        starter: true,
+      },
+      {
+        id: "skin-guide",
+        name: catalog["skin-guide"].label,
+        detail:
+          "Pink from 0 to +1 and deeper pink from +1 to +2 stops. Compare placement for your subject and lighting. This does not detect skin.",
+        starter: true,
+      },
+      {
+        id: "progressive-highlights",
+        name: catalog["progressive-highlights"].label,
+        detail:
+          "Yellow from +3, orange from +4 and red from +5 stops. Any channel at the encoded ceiling also turns red.",
+        starter: true,
+      },
+    ],
+  },
   {
     mode: "IRE",
     summary: "Separate bands placed on your camera’s recorded signal level. Exposure between them is left unmarked.",
@@ -40,7 +81,7 @@ export const exposurePresetGroups: {
     presets: [
       {
         id: "contrast-checker",
-        name: "Contrast Checker",
+        name: catalog["contrast-checker"].label,
         detail: "5 continuous zones for comparing face and scene contrast.",
         starter: true,
       },
@@ -66,9 +107,8 @@ export const exposurePresetGroups: {
         detail: "5 false-color zones across the exposure range.",
       },
       {
-        id: "contrast-checker",
-        arrangement: "detailed",
-        name: "Detailed Fill",
+        id: "detailed-fill",
+        name: catalog["detailed-fill"].label,
         detail: "9 false-color zones for a more detailed exposure map.",
         starter: true,
       },

@@ -39,6 +39,53 @@ LUT Builder makes a `.cube` file that colors your camera's log image by exposure
 - **Your look.** [Import a 3D `.cube` viewing LUT](https://today20092.github.io/lut_builder/docs/save-and-apply/#compose-an-imported-look) and add exposure colors to it.
 - **Your footage.** [Check the exact exported LUT](https://today20092.github.io/lut_builder/docs/verification/) on a camera still or video frame. The file stays on your device.
 
+## Agent Quick Start
+
+From a checkout with [uv](https://docs.astral.sh/uv/), run these commands in order. The [LUT Builder skill](.agents/skills/lut-builder/SKILL.md) is also bundled in the wheel.
+
+```sh
+uv sync --locked
+uv run lut-builder capabilities --json
+uv run lut-builder profiles --json
+uv run lut-builder presets --json
+uv run lut-builder generate --profile sony-slog3 --preset contrast-checker --size 33 --output Contrast.cube
+uv run lut-builder validate Contrast.cube --profile sony-slog3 --preset contrast-checker --size 33 --json
+```
+
+### Hybrid monitoring
+
+Keep the imported look outside the painted bands. Choose `highlight-only` (red), `shadow-only` (purple), `dual`, `skin-guide` (exposure bands, no face detection) or `progressive-highlights` (yellow, orange, red). Encoded limits depend on the profile. They cannot prove sensor clipping. A 33³ grid blends across boundaries and resampling can change a look between nodes.
+
+For a **locally supplied** Kodak 2383 look documented to accept full-range Sony S-Log3/S-Gamut3.Cine and output full-range Rec.709 gamma 2.4, inspect it first. A cube alone cannot confirm this interpretation.
+
+```sh
+uv run lut-builder inspect Kodak2383.cube --json
+uv run lut-builder generate --profile sony-slog3 --preset highlight-only --size 33 \
+  --base-lut Kodak2383.cube --output-gamut rec709 --output-transfer gamma2.4 \
+  --output-range full --high-color '#ff0000' --output KodakWarning.cube --json
+```
+
+### Batch and camera export
+
+Save this as `jobs.json` beside your base cube. Paths to base cubes are relative to the recipe. Choose unused destinations.
+
+```json
+[
+  {"name":"KodakWarning","profile":"sony-slog3","preset":"highlight-only","base_lut":"Kodak2383.cube","output_gamut":"rec709","output_transfer":"gamma2.4","output_range":"full"},
+  {"name":"Contrast","profile":"sony-slog3","preset":"contrast-checker"},
+  {"name":"FalseColor","profile":"sony-slog3","preset":"detailed-fill"}
+]
+```
+
+```sh
+uv run lut-builder batch jobs.json --output monitors --json
+uv run lut-builder batch jobs.json --camera a7s3 --media sd --output Sony.zip --json
+```
+
+The manifest lists file paths, settings, byte counts and SHA-256 hashes. Names use 1–58 ASCII letters or digits before `.cube`. [Sony A7S III firmware 4.00 or later](https://helpguide.sony.net/ilc/2410/v1/en/contents/211h_manage_lut.html) accepts 17³ or 33³ (default) in 16 user slots. Extract the ZIP and copy the cubes to `PRIVATE/SONY/PRO/LUT` on SD or use `--media cfexpress` for `SONY/PRO/LUT` on CFexpress Type A. Follow the included import instructions and check a chart on the camera.
+
+For optional local MCP access, launch `uv run --extra mcp lut-builder-mcp` over stdio from a dedicated working directory. The server lists presets and creates new cubes within that directory. Keep private looks and derived files out of public uploads.
+
 ## Make your first LUT
 
 1. [Open LUT Builder](https://today20092.github.io/lut_builder/) and choose the log profile you record in and your display color space.

@@ -20,6 +20,24 @@ export function BandStrip({
   expanded?: boolean
   label?: string
 }) {
+  if (!setup.bands.length && (setup.low_signal_warning || setup.high_signal_warning)) {
+    return (
+      <div role="img" aria-label={label} className="flex gap-4 text-sm">
+        {setup.low_signal_warning && (
+          <span className="flex items-center gap-2">
+            <span className="size-4 rounded" style={{ backgroundColor: setup.low_signal_hex }} />
+            Floor
+          </span>
+        )}
+        {setup.high_signal_warning && (
+          <span className="flex items-center gap-2">
+            <span className="size-4 rounded" style={{ backgroundColor: setup.high_signal_hex }} />
+            Ceiling
+          </span>
+        )}
+      </div>
+    )
+  }
   const position = (value: number) => Math.max(0, Math.min(1000, ((value - minimum) / (maximum - minimum)) * 1000))
   return (
     <svg

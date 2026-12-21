@@ -1,3 +1,5 @@
+import catalog from "../../src/lut_builder/catalog.json" with { type: "json" }
+import { applyExposurePreset } from "../src/editor.ts"
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { readFile } from "node:fs/promises"
@@ -59,6 +61,11 @@ for (const { profile } of setups.slice(0, Object.keys(fixture.cases).length).fil
     })
 }
 setups.push({ ...setups[0], cube_size: 65 })
+
+const sony = setups.find((s) => s.profile === "Sony S-Log3" && s.target === "Rec.709")
+assert.ok(sony)
+for (const id of Object.keys(catalog))
+  setups.push({ ...applyExposurePreset({ ...sony, cube_size: 33 }, [], id), presetId: id })
 
 function cubeRows(cube) {
   const lines = cube.trimEnd().split("\n")

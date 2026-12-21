@@ -1,12 +1,18 @@
 import json
 import sys
 
+from lut_builder.automation import make_setup
 from lut_builder.engine import serialize_lut
 from lut_builder.setup import LutSetup
 
 
 def cube_values(config: dict) -> list[list[float]]:
-    text = serialize_lut(LutSetup.from_config(config)).decode("utf-8")
+    setup = (
+        make_setup("sony-slog3", config["presetId"], 33)
+        if "presetId" in config
+        else LutSetup.from_config(config)
+    )
+    text = serialize_lut(setup).decode("utf-8")
     values = []
     in_table = False
     for line in text.splitlines():

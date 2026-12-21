@@ -41,7 +41,10 @@ export function NewLut({
   const [step, setStep] = useState(0)
   const [profile, setProfile] = useState(setup.profile)
   const [target, setTarget] = useState(setup.target)
-  const [preset, setPreset] = useState(starterGroups[0].presets[0])
+  const [preset, setPreset] = useState(
+    starterGroups.flatMap((group) => group.presets).find((option) => option.id === "camera-ire") ??
+      starterGroups[0].presets[0],
+  )
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     heading.current?.focus()

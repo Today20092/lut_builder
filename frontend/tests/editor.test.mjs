@@ -1,3 +1,4 @@
+import catalog from "../../src/lut_builder/catalog.json" with { type: "json" }
 import assert from "node:assert/strict"
 import test from "node:test"
 import { Effect } from "effect"
@@ -63,7 +64,7 @@ test("all exposure presets preserve a confirmed imported look and remain valid",
   }
   const confirmed = { ...setup, monochrome: false, ire_basis: "camera", imported_lut }
   for (const preset of [
-    "contrast-checker",
+    ...Object.keys(catalog),
     "three-band",
     "camera-ire",
     "reference-emphasis",
@@ -816,5 +817,20 @@ test("complete exposure presets replace geometry and colors while preserving rec
         )
       }
     }
+  }
+})
+
+test("shared monitoring recipes preserve the base and undo changes to warnings", () => {
+  for (const [id, recipe] of Object.entries(catalog)) {
+    const current = applyExposurePreset(setup, palette, id)
+    assert.deepEqual(current.bands, recipe.bands)
+    assert.equal(current.fill_mode, recipe.fill_mode)
+    assert.equal(current.monochrome, false)
+    for (const side of ["low", "high"]) {
+      assert.equal(current[side + "_signal_warning"], recipe[side + "_signal_warning"])
+      if (recipe[side + "_signal_warning"]) assert.equal(current[side + "_signal_hex"], recipe[side + "_signal_hex"])
+    }
+    const edited = reduceEditor(createEditorState(setup), { type: "edit", edit: () => current })
+    assert.deepEqual(reduceEditor(edited, { type: "undo" }).setup, setup)
   }
 })

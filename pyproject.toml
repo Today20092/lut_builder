@@ -1,6 +1,6 @@
 [project]
 name = "lut-builder"
-version = "0.1.0"
+version = "0.2.0"
 description = "Generate diagnostic false-color scene-exposure LUTs"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -8,13 +8,19 @@ dependencies = [
     "colour-science>=0.4.7",
     "numpy>=2.2.0",
     "rich>=13.0.0",
-    "typer>=0.9.0",
+    "typer>=0.29.3,<0.30",
 ]
 
 [project.scripts]
 # This is what makes `uv run lut-builder` work.
 # It points directly to the Typer app object in cli.py.
 lut-builder = "lut_builder.cli:app"
+lut-builder-mcp = "lut_builder.mcp_server:main"
+
+[project.optional-dependencies]
+mcp = [
+    "mcp>=1.12,<2",
+]
 
 [build-system]
 # uv uses hatchling by default. This block tells it how to find
@@ -52,3 +58,6 @@ dev = [
     "ruff>=0.16.6",
     "ty>=0.0.78",
 ]
+
+[tool.hatch.build.targets.wheel.force-include]
+".agents/skills/lut-builder/SKILL.md" = "lut_builder/skills/lut-builder/SKILL.md"

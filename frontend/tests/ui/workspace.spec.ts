@@ -1107,3 +1107,24 @@ test("text fields show a visible boundary and explain invalid entries @checks", 
   await expect(field).toHaveValue("0")
   await expect(field).not.toHaveAttribute("aria-invalid", "true")
 })
+
+test("hybrid monitoring presets select independent encoded warnings @checks", async ({ page }) => {
+  await panel(page, "Presets")
+  const group = page.getByRole("region", { name: "Hybrid monitoring presets" })
+  await expect(group.getByRole("button")).toHaveCount(5)
+  for (const name of [
+    "Highlight only",
+    "Shadow only",
+    "Dual warnings",
+    "Skin exposure guide",
+    "Progressive highlights",
+  ]) {
+    await group.getByRole("button", { name: `Use ${name}`, exact: true }).click()
+    await expect(group.getByRole("heading", { name: `${name} In use`, exact: true })).toBeVisible()
+    await expect(group.getByText("In use", { exact: true })).toHaveCount(1)
+  }
+  await panel(page, "Camera")
+  await disclosure(page, "Recorded-signal limit warnings")
+  await expect(page.getByRole("checkbox", { name: "High recorded-signal warning" })).toBeChecked()
+  await expect(page.getByRole("checkbox", { name: "Low recorded-signal warning" })).not.toBeChecked()
+})
