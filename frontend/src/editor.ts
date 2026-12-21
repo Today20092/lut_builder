@@ -1,3 +1,4 @@
+import catalog from "../../src/lut_builder/catalog.json" with { type: "json" }
 import { cameraGray } from "./cameraReference.ts"
 import type { RGB } from "./cubeSampling.ts"
 import { setupIdentity, type ImportedLut } from "./importedLut.ts"
@@ -88,6 +89,20 @@ export function reduceEditor(state: EditorState, action: EditorAction): EditorSt
       if (setup.band_mode !== after.band_mode) changes.band_mode = setup.band_mode
       if (setup.ire_basis !== after.ire_basis) changes.ire_basis = setup.ire_basis
       if (setup.fill_mode !== after.fill_mode) changes.fill_mode = setup.fill_mode
+      if (
+        setup.low_signal_warning !== after.low_signal_warning &&
+        state.setup.low_signal_warning === after.low_signal_warning
+      )
+        changes.low_signal_warning = setup.low_signal_warning
+      if (
+        setup.high_signal_warning !== after.high_signal_warning &&
+        state.setup.high_signal_warning === after.high_signal_warning
+      )
+        changes.high_signal_warning = setup.high_signal_warning
+      if (setup.low_signal_hex !== after.low_signal_hex && state.setup.low_signal_hex === after.low_signal_hex)
+        changes.low_signal_hex = setup.low_signal_hex
+      if (setup.high_signal_hex !== after.high_signal_hex && state.setup.high_signal_hex === after.high_signal_hex)
+        changes.high_signal_hex = setup.high_signal_hex
       if (setup.monochrome !== after.monochrome) changes.monochrome = setup.monochrome
       return { ...state, setup: { ...state.setup, ...changes }, selection, undo: null }
     }
@@ -125,13 +140,7 @@ export const referenceEmphasisColors = [
   "#a66b35",
   "#a33a3a",
 ] as const
-export const darkToBrightColors: readonly string[] = [
-  { l: 0.3, c: 0.06, h: 250 },
-  { l: 0.46, c: 0.07, h: 230 },
-  { l: 0.62, c: 0, h: 0 },
-  { l: 0.78, c: 0.07, h: 80 },
-  { l: 0.94, c: 0.035, h: 95 },
-].map(oklchToHex)
+export const darkToBrightColors = catalog["contrast-checker"].bands.map(({ color }) => color)
 const contrastZoneColors = [
   "#5b21b6",
   "#2563eb",
@@ -598,7 +607,7 @@ export function applyBandPreset(setup: Setup, palette: PaletteColor[], preset: B
 
 export type ExposurePreset =
   | "three-band"
-  | "contrast-checker"
+  | keyof typeof catalog
   | "camera-ire"
   | "reference-emphasis"
   | "portrait-contrast"
@@ -638,13 +647,33 @@ export function applyExposurePreset(
       ])
       break
     case "contrast-checker":
+    case "detailed-fill":
+    case "highlight-only":
+    case "shadow-only":
+    case "dual":
+    case "skin-guide":
+    case "progressive-highlights": {
+      const recipe = catalog[preset]
+      next.fill_mode = recipe.fill_mode
+      next.monochrome = false
+      next.bands = recipe.bands.map((band) => ({ ...band }))
+      if (!recipe.fill_mode) {
+        next.low_signal_warning = recipe.low_signal_warning
+        next.high_signal_warning = recipe.high_signal_warning
+        next.low_signal_hex = recipe.low_signal_hex
+        next.high_signal_hex = recipe.high_signal_hex
+      }
+      break
+    }
     case "reference-emphasis":
       next.fill_mode = true
       next.monochrome = false
       // Fill stores upper zone boundaries; the final zone extends beyond its stored boundary.
-      next.bands = (preset === "contrast-checker" ? darkToBrightColors : referenceEmphasisColors).map(
-        (color, index, colors) => ({ stop: index - (colors.length - 2) / 2, width: 0, color }),
-      )
+      next.bands = referenceEmphasisColors.map((color, index, colors) => ({
+        stop: index - (colors.length - 2) / 2,
+        width: 0,
+        color,
+      }))
       break
     case "portrait-contrast":
     case "wide-contrast": {

@@ -41,3 +41,4 @@ output/configs/*.json
 # Astro content cache
 frontend/manual/.astro/
 frontend/.astro/
+!src/lut_builder/catalog.json
