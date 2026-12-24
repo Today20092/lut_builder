@@ -23,7 +23,7 @@ const bundle = await build({
   external: ["react"],
   write: false,
 })
-stop()
+await stop()
 const directory = await mkdtemp(join(process.cwd(), "tests", ".media-"))
 const path = join(directory, "media.mjs")
 await writeFile(path, bundle.outputFiles[0].text)

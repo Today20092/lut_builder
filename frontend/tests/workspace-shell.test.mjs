@@ -51,7 +51,7 @@ const bundle = await build({
   },
   write: false,
 })
-stop()
+await stop()
 const directory = await mkdtemp(join(process.cwd(), "tests", ".shell-"))
 await writeFile(join(directory, "shell.mjs"), bundle.outputFiles[0].text)
 const { App, WorkspaceSheet, React, act, createRoot } = await import(pathToFileURL(join(directory, "shell.mjs")).href)

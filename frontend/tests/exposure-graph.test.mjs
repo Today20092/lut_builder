@@ -73,7 +73,7 @@ const bundle = await build({
   },
   write: false,
 })
-stop()
+await stop()
 const bundleDirectory = await mkdtemp(join(process.cwd(), "tests", ".graph-"))
 const bundlePath = join(bundleDirectory, "graph.mjs")
 await writeFile(bundlePath, bundle.outputFiles[0].text)

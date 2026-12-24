@@ -496,7 +496,7 @@ export function validateBrowserSetup(setup: Setup): Setup {
       typeof imported.name !== "string" ||
       !imported.name.length ||
       imported.name.length > 255 ||
-      [...imported.name].some((character) => character.charCodeAt(0) < 32) ||
+      Array.from(imported.name).some((character) => character.charCodeAt(0) < 32) ||
       typeof imported.sha256 !== "string" ||
       !/^[0-9a-f]{64}$/.test(imported.sha256)
     )

@@ -36,15 +36,14 @@ if (fast) {
   const formatted = files.filter(
     (file) =>
       (/^(src|tests|scripts)\//.test(file) && /\.(?:[cm]?[jt]sx?|css|json)$/.test(file)) ||
-      /^(vite|eslint|playwright)\.config\.[jt]s$/.test(file),
+      /^(vite|playwright)\.config\.[jt]s$/.test(file),
   )
   if (formatted.length) add("format", ["exec", "oxfmt", "--check", ...formatted])
   else add("format", ["format:check"])
   if (code.length) {
-    add("oxlint", ["exec", "oxlint", ...code])
-    add("eslint", ["exec", "eslint", ...code])
+    add("oxlint", ["exec", "oxlint", "--deny-warnings", ...code])
   } else add("lint", ["lint"])
-  add("types", ["exec", "tsc", "-b"])
+  add("types", ["exec", "tsrs", "-b"])
   add("strict", ["typecheck:strict-index"])
   add("UI types", ["typecheck:ui"])
   const pattern = filters.join(" ") || "inspector edits|settings sections|reference photos"

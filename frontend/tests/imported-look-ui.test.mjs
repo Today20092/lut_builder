@@ -36,7 +36,7 @@ const bundle = await build({
   },
   write: false,
 })
-stop()
+await stop()
 const directory = await mkdtemp(join(process.cwd(), "tests", ".look-")),
   path = join(directory, "test.mjs")
 await writeFile(path, bundle.outputFiles[0].text)
@@ -167,7 +167,7 @@ test("sampled camera-code reference comparison is viewing only and stale workers
     postMessage(message) {
       this.message = message
       if (message.type === "generate")
-        generateCube(message.setup).then((cube) => {
+        void generateCube(message.setup).then((cube) => {
           if (!this.terminated)
             this.onmessage({
               data: {
