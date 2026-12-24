@@ -157,7 +157,7 @@ class VideoSession:
                         )
                         if terminated.returncode:
                             raise OSError("Process-tree termination failed")
-                except (OSError, subprocess.TimeoutExpired):
+                except OSError, subprocess.TimeoutExpired:
                     # A decoder can outlive its launcher and keep output files locked.
                     try:
                         subprocess.run(
@@ -181,7 +181,7 @@ class VideoSession:
                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                             timeout=5,
                         )
-                    except (OSError, subprocess.TimeoutExpired):
+                    except OSError, subprocess.TimeoutExpired:
                         pass  # Reap the launched process even if both tree tools fail.
                 finally:
                     if process.poll() is None:
@@ -396,7 +396,7 @@ class VideoSession:
                 ):
                     raise ValueError("Invalid time")
                 requested = Fraction(value)
-            except (ValueError, ZeroDivisionError):
+            except ValueError, ZeroDivisionError:
                 raise ValueError(
                     "Enter a finite, nonnegative relative time in seconds."
                 ) from None
