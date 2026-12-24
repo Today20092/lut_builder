@@ -397,7 +397,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
             return
         try:
             self._handle_post()
-        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+        except BrokenPipeError, ConnectionResetError, ConnectionAbortedError:
             pass  # Browser cancellation/disconnection; temporary files are scoped to the job.
         finally:
             if acquired:
@@ -614,7 +614,7 @@ class WorkspaceHandler(BaseHTTPRequestHandler):
         self.end_headers()
         try:
             self.wfile.write(body)
-        except (ConnectionError, TimeoutError):
+        except ConnectionError, TimeoutError:
             pass  # A cancelled browser request may disconnect before the reply.
 
     def log_message(self, format: str, *args: object) -> None:
@@ -672,7 +672,7 @@ def launch_workspace() -> None:
     webbrowser.open(url)
     try:
         input()
-    except (KeyboardInterrupt, EOFError):
+    except KeyboardInterrupt, EOFError:
         print()
     finally:
         server.shutdown()

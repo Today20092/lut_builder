@@ -54,7 +54,7 @@ uv sync --locked
 uv run lut-builder workspace
 ```
 
-uv manages Python 3.12 or newer. The Workbench opens at [127.0.0.1:8765](http://127.0.0.1:8765/). Keep the terminal open; press Enter or Ctrl+C to stop it. If that port is occupied, close the other workspace or application and retry. Use the same address and browser to retain access to browser-stored presets.
+uv manages Python 3.15 or newer. The Workbench opens at [127.0.0.1:8765](http://127.0.0.1:8765/). Keep the terminal open; press Enter or Ctrl+C to stop it. If that port is occupied, close the other workspace or application and retry. Use the same address and browser to retain access to browser-stored presets.
 
 After setup on Windows, double-click [workspace.bat](../workspace.bat) for the Workbench or [build.bat](../build.bat) for the CLI. On macOS, run `chmod +x build.command` once, then double-click [build.command](../build.command). The [still](still-verification.md) and [video](testing/video-verification.md) guides list local FFmpeg/FFprobe prerequisites.
 

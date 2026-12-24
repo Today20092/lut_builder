@@ -3,7 +3,7 @@ name = "lut-builder"
 version = "0.2.0"
 description = "Generate diagnostic false-color scene-exposure LUTs"
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.15"
 dependencies = [
     "colour-science>=0.4.7",
     "numpy>=2.2.0",
@@ -32,7 +32,7 @@ build-backend = "hatchling.build"
 packages = ["src/lut_builder"]
 
 [tool.ruff]
-target-version = "py312"
+target-version = "py315"
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I", "B"]
@@ -50,7 +50,7 @@ extend-immutable-calls = ["typer.Option", "typer.Argument"]
 exclude = ["brand"]
 
 [tool.ty.environment]
-python-version = "3.12"
+python-version = "3.15"
 
 [dependency-groups]
 dev = [
