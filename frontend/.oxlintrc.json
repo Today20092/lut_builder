@@ -3,7 +3,13 @@
   "options": {
     "typeAware": true
   },
-  "plugins": ["typescript", "react", "import", "unicorn", "oxc"],
+  "plugins": [
+    "typescript",
+    "react",
+    "import",
+    "unicorn",
+    "oxc"
+  ],
   "rules": {
     "react/react-in-jsx-scope": "off",
     "typescript/no-floating-promises": [
@@ -12,7 +18,11 @@
         "allowForKnownSafeCalls": [
           {
             "from": "package",
-            "name": ["test", "describe", "it"],
+            "name": [
+              "test",
+              "describe",
+              "it"
+            ],
             "package": "node:test"
           }
         ]
@@ -22,10 +32,18 @@
   "categories": {
     "correctness": "error"
   },
-  "ignorePatterns": ["dist", ".astro", "manual/.astro", "playwright-report", "test-results"],
+  "ignorePatterns": [
+    "dist",
+    ".astro",
+    "manual/.astro",
+    "playwright-report",
+    "test-results"
+  ],
   "overrides": [
     {
-      "files": ["**/*.{ts,tsx}"],
+      "files": [
+        "**/*.{ts,tsx}"
+      ],
       "env": {
         "browser": true
       },
@@ -130,11 +148,17 @@
             "allowCompoundComponents": true
           }
         ],
-        "no-useless-assignment": "error"
+        "no-useless-assignment": "error",
+        "no-var": "error",
+        "prefer-const": "error",
+        "prefer-rest-params": "error",
+        "prefer-spread": "error"
       }
     },
     {
-      "files": ["src/components/ui/**"],
+      "files": [
+        "src/components/ui/**"
+      ],
       "rules": {
         "react/only-export-components": "off"
       }
@@ -155,7 +179,13 @@
           {
             "patterns": [
               {
-                "group": ["react", "react-dom", "react/*", "effect", "effect/*"],
+                "group": [
+                  "react",
+                  "react-dom",
+                  "react/*",
+                  "effect",
+                  "effect/*"
+                ],
                 "message": "Keep editor state and LUT/color math plain TypeScript; see docs/agents/typescript.md."
               }
             ]
@@ -164,7 +194,9 @@
       }
     },
     {
-      "files": ["tests/**"],
+      "files": [
+        "tests/**"
+      ],
       "rules": {
         "typescript/await-thenable": "off",
         "typescript/no-base-to-string": "off",
