@@ -71,7 +71,7 @@ const unreadableImage = "Could not read this image. Try a PNG, JPEG, or WebP fil
 export function readDataUrl(file: File, message: string) {
   return Effect.callback<string, MediaSourceError>((resume) => {
     const reader = new FileReader()
-    reader.onload = () => resume(Effect.succeed(String(reader.result)))
+    reader.onload = () => resume(Effect.succeed(reader.result as string))
     reader.onerror = () => resume(Effect.fail(new MediaSourceError({ message, cause: reader.error })))
     reader.readAsDataURL(file)
     return Effect.sync(() => {

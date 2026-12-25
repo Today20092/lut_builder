@@ -30,7 +30,7 @@ const bundle = await build({
   platform: "node",
   write: false,
 })
-stop()
+await stop()
 const directory = await mkdtemp(join(process.cwd(), "tests", ".reference-"))
 const path = join(directory, "reference.mjs")
 await writeFile(path, bundle.outputFiles[0].text)

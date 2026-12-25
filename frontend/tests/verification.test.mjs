@@ -38,7 +38,7 @@ const bundle = await build({
   },
   write: false,
 })
-stop()
+await stop()
 const directory = await mkdtemp(join(process.cwd(), "tests", ".verify-"))
 const path = join(directory, "test.mjs")
 await writeFile(path, bundle.outputFiles[0].text)

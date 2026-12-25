@@ -507,7 +507,8 @@ export function CameraVerification({
               const suggestion =
                 fact === "color_range"
                   ? ({ tv: "limited", pc: "full" } as Record<string, string>)[String(reported)]
-                  : String(reported ?? "unknown")
+                  : // oxlint-disable-next-line typescript/no-base-to-string -- FFprobe reports these facts as text or numbers
+                    String(reported ?? "unknown")
               return (
                 <div key={label} className="grid gap-1">
                   <ChoiceField
