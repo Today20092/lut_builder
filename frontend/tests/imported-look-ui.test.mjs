@@ -79,6 +79,14 @@ async function fileInput(container, file) {
     await new Promise((r) => setTimeout(r, 20))
   })
 }
+// Hashing the file runs off this thread, so a slow machine can need longer than any fixed wait.
+async function until(check, label) {
+  const deadline = Date.now() + 5000
+  while (!check()) {
+    assert.ok(Date.now() < deadline, `timed out waiting for ${label}`)
+    await act(() => new Promise((r) => setTimeout(r, 10)))
+  }
+}
 const file = (name, text) => ({
   name,
   size: new TextEncoder().encode(text).length,
@@ -121,18 +129,17 @@ test("import requires explicit interpretation, preserves current look on failure
     await view.render()
     await fileInput(view.container, file("view.cube", identity))
     assert.equal(state.setup.imported_lut, undefined)
-    assert.match(view.container.textContent, /Confirm imported LUT/)
-    await act(async () => {
-      view.button("Confirm and apply look").click()
-      await new Promise((r) => setTimeout(r, 20))
-    })
+    await until(() => view.button("Confirm and apply look"), "the import to be read")
+    await act(() => view.button("Confirm and apply look").click())
+    await until(() => state.setup.imported_lut, "the look to be applied")
+    await until(() => !view.container.querySelector("input[type=file]").disabled, "the import to finish")
     assert.equal(state.setup.imported_lut.name, "view.cube")
     assert.equal(state.setup.imported_lut.output_transfer, "gamma2.2")
     assert.equal(state.setup.monochrome, false)
     assert.equal(state.setup.ire_basis, "camera")
     const current = state.setup.imported_lut
     await fileInput(view.container, file("broken.cube", "LUT_1D_SIZE 2"))
-    assert.match(view.container.textContent, /single baked 3D/)
+    await until(() => /single baked 3D/.test(view.container.textContent), "the rejected file's message")
     assert.equal(state.setup.imported_lut, current)
     let resolve
     await fileInput(view.container, {
