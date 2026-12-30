@@ -8,7 +8,7 @@ test("project links and identity are available before and after setup @checks", 
     "href",
     "/lut_builder/docs/about/",
   )
-  await expect(footer.getByRole("link", { name: /^GitHub/ })).toHaveAttribute(
+  await expect(footer.getByRole("link", { name: /^Star on GitHub/ })).toHaveAttribute(
     "href",
     "https://github.com/Today20092/lut_builder",
   )

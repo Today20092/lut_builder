@@ -1,4 +1,4 @@
-import { Code2, Heart } from "lucide-react"
+import { Heart, Star } from "lucide-react"
 import { ExternalLink } from "./HelpLink"
 
 export function SiteFooter() {
@@ -12,8 +12,8 @@ export function SiteFooter() {
         <a href={`${import.meta.env.BASE_URL}docs/about/`}>About</a>
         <a href={`${import.meta.env.BASE_URL}docs/`}>Manual</a>
         <ExternalLink href="https://github.com/Today20092/lut_builder">
-          <Code2 aria-hidden="true" />
-          GitHub
+          <Star aria-hidden="true" />
+          Star on GitHub
         </ExternalLink>
         <ExternalLink href="https://ko-fi.com/ayoubab1">
           <Heart aria-hidden="true" />

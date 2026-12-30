@@ -1,4 +1,4 @@
-import { Download, X } from "lucide-react"
+import { Download, Star, X } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardFooter } from "@/components/ui/card"
@@ -137,9 +137,18 @@ export function ExportPanel({
             {status}
           </p>
           {downloaded && (
-            <HelpLink href={`${import.meta.env.BASE_URL}docs/save-and-apply/#apply-the-cube`}>
-              How to load it on your device
-            </HelpLink>
+            <>
+              <HelpLink href={`${import.meta.env.BASE_URL}docs/save-and-apply/#apply-the-cube`}>
+                How to load it on your device
+              </HelpLink>
+              <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
+                If LUT Builder helps you,
+                <HelpLink href="https://github.com/Today20092/lut_builder">
+                  <Star className="size-4 shrink-0" aria-hidden="true" />
+                  star it on GitHub
+                </HelpLink>
+              </p>
+            </>
           )}
         </CardFooter>
       </Card>
